@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f7f5" />
     <title>IEDC Hardware Lab — College Engineering Portfolio</title>
     <meta
       name="description"
@@ -17,9 +18,10 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <header id="site-header" class="site-header"></header>
 
-    <main>
+    <main id="main-content">
       <section class="studio-hero">
         <div id="hero-grid-backdrop"></div>
         <div class="container studio-hero-inner">
@@ -87,7 +89,7 @@
             <div>
               <h2 class="section-title">All Lab Works</h2>
             </div>
-            <p id="results-count" class="mono" style="font-size:0.8125rem;color:var(--ink-secondary)">
+            <p id="results-count" class="mono" aria-live="polite" style="font-size:0.8125rem;color:var(--ink-secondary)">
               Showing 7 of 7 builds
             </p>
           </div>
@@ -118,10 +120,13 @@
                 <input
                   id="project-search"
                   type="search"
+                  autocomplete="off"
+                  spellcheck="false"
                   class="input-field input-search"
-                  placeholder="Search builds, MCU (ESP32, STM32, FPGA), part, or student..."
-                  aria-label="Search hardware builds"
+                  placeholder="Search builds, MCU (ESP32, STM32, FPGA), part, or student…"
+                  aria-label="Search hardware builds (press / to focus)"
                 />
+                <kbd id="search-kbd" class="search-kbd" aria-hidden="true">/</kbd>
                 <button
                   type="button"
                   id="search-clear"
@@ -175,6 +180,8 @@
                 </svg>
               </button>
             </div>
+
+            <div id="active-filters" class="active-filters-row" style="display:none"></div>
           </div>
 
           <div id="projects-grid" class="projects-grid"></div>
