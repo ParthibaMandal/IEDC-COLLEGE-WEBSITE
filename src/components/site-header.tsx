@@ -1,8 +1,9 @@
 "use client";
 
+import { Cpu, Menu } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cpu, Menu } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,11 +26,16 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="group flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <span className="flex size-9 items-center justify-center rounded-sm border border-primary/25 bg-primary text-primary-foreground">
+          <motion.span
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 450, damping: 28 }}
+            className="flex size-9 items-center justify-center rounded-sm border border-primary/25 bg-primary text-primary-foreground"
+          >
             <Cpu className="size-4" aria-hidden="true" />
-          </span>
+          </motion.span>
           <span className="flex flex-col">
             <span className="font-heading text-base font-semibold leading-tight tracking-tight text-foreground">
               {siteConfig.shortName}
@@ -42,7 +48,7 @@ export function SiteHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-2 md:flex"
+          className="hidden items-center gap-1 md:flex"
         >
           {siteConfig.navLinks.map((item) => {
             const active =
@@ -55,13 +61,20 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "rounded-sm px-3 py-1.5 text-sm font-medium transition-colors",
+                  "relative rounded-sm px-3 py-1.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "text-accent-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="header-nav-pill"
+                    transition={{ type: "spring", bounce: 0.16, duration: 0.32 }}
+                    className="absolute inset-0 rounded-sm bg-accent"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}

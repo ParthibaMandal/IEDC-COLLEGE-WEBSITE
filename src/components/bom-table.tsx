@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +21,7 @@ export function BomTable({ items }: { items: BomItem[] }) {
     "All"
   );
   const [copiedPart, setCopiedPart] = useState<string | null>(null);
+  const pillId = useId();
 
   const categories = Array.from(new Set(items.map((item) => item.category)));
   const visibleItems =
@@ -52,33 +54,33 @@ export function BomTable({ items }: { items: BomItem[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory("All")}
-            className={cn(
-              "rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors",
-              selectedCategory === "All"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:text-foreground"
-            )}
-          >
-            All ({items.length})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={cn(
-                "rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors",
-                selectedCategory === cat
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {cat}
-            </button>
-          ))}
+          {(["All", ...categories] as (BomCategory | "All")[]).map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={cn(
+                  "relative rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "border-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={pillId}
+                    transition={{ type: "spring", bounce: 0.18, duration: 0.28 }}
+                    className="absolute inset-0 bg-primary"
+                  />
+                )}
+                <span className="relative z-10">
+                  {cat === "All" ? `All (${items.length})` : cat}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -112,11 +114,29 @@ export function BomTable({ items }: { items: BomItem[] }) {
                       onClick={() => copyPartNumber(item.partNumber)}
                       aria-label={`Copy part number ${item.partNumber}`}
                     >
-                      {isCopied ? (
-                        <Check className="size-3 text-primary" />
-                      ) : (
-                        <Copy className="size-3 text-muted-foreground" />
-                      )}
+                      <AnimatePresence mode="wait">
+                        {isCopied ? (
+                          <motion.span
+                            key="copied"
+                            initial={{ scale: 0.7, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.7, opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                          >
+                            <Check className="size-3 text-primary" />
+                          </motion.span>
+                        ) : (
+                          <motion.span
+                            key="copy"
+                            initial={{ scale: 0.85, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.85, opacity: 0 }}
+                            transition={{ duration: 0.14 }}
+                          >
+                            <Copy className="size-3 text-muted-foreground" />
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
                     </Button>
                   </div>
                 </TableCell>

@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { BomTable } from "@/components/bom-table";
 import { ProjectCard } from "@/components/project-card";
 import { ProjectMediaGallery } from "@/components/project-media-gallery";
+import { RevealSection } from "@/components/reveal-section";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -275,36 +276,40 @@ export default async function ProjectDetailPage({
         </aside>
       </div>
 
-      <section className="grid gap-5 md:grid-cols-3">
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            Problem Statement
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {project.problemStatement}
-          </p>
-        </div>
+      <RevealSection>
+        <section className="grid gap-5 md:grid-cols-3">
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              Problem Statement
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {project.problemStatement}
+            </p>
+          </div>
 
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            System Architecture
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {project.architectureSummary}
-          </p>
-        </div>
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              System Architecture
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {project.architectureSummary}
+            </p>
+          </div>
 
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            Bench Findings & Iterations
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {project.lessonsLearned}
-          </p>
-        </div>
-      </section>
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              Bench Findings & Iterations
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {project.lessonsLearned}
+            </p>
+          </div>
+        </section>
+      </RevealSection>
 
-      <BomTable items={project.bom} />
+      <RevealSection delay={0.05}>
+        <BomTable items={project.bom} />
+      </RevealSection>
 
       {related.length > 0 && (
         <section className="flex flex-col gap-4 border-t border-border pt-8">

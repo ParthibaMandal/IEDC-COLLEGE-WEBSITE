@@ -1,9 +1,12 @@
 "use client";
 
+import { ArrowDownRight, ArrowUpRight, Layers, Wrench } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Layers, Wrench } from "lucide-react";
 import { useState } from "react";
+import { AnimatedCounter } from "@/components/animated-counter";
+import { BenchGridBackdrop } from "@/components/bench-grid-backdrop";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,11 +30,19 @@ export function BenchHero({
   const pins = featured.calloutPins ?? [];
   const [activePinId, setActivePinId] = useState<string>(pins[0]?.id ?? "");
   const activePin = pins.find((p) => p.id === activePinId) ?? pins[0];
+  const shouldReduceMotion = useReducedMotion();
 
   return (
-    <section className="bench-grid-bg border-b border-border">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-12 lg:items-center lg:gap-10 lg:px-8">
-        <div className="flex flex-col gap-6 lg:col-span-5">
+    <section className="relative overflow-hidden border-b border-border bg-background">
+      <BenchGridBackdrop />
+
+      <div className="relative z-10 mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-12 lg:items-center lg:gap-10 lg:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col gap-6 lg:col-span-5"
+        >
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="bg-card font-mono text-xs">
               {siteConfig.location}
@@ -66,13 +77,13 @@ export function BenchHero({
             <div className="flex flex-col gap-0.5">
               <dt className="text-xs text-muted-foreground">Builds</dt>
               <dd className="font-mono text-lg font-medium text-foreground">
-                {totalBuilds}
+                <AnimatedCounter value={totalBuilds} />
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-xs text-muted-foreground">Domains</dt>
               <dd className="font-mono text-lg font-medium text-foreground">
-                {domainCount}
+                <AnimatedCounter value={domainCount} />
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
@@ -82,9 +93,14 @@ export function BenchHero({
               </dd>
             </div>
           </dl>
-        </div>
+        </motion.div>
 
-        <div className="lg:col-span-7">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-7"
+        >
           <div className="overflow-hidden rounded-md border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
               <div className="flex items-center gap-2">
@@ -112,7 +128,7 @@ export function BenchHero({
               {pins.map((pin, index) => {
                 const isSelected = activePin?.id === pin.id;
                 return (
-                  <button
+                  <motion.button
                     key={pin.id}
                     type="button"
                     onClick={() => setActivePinId(pin.id)}
@@ -122,15 +138,38 @@ export function BenchHero({
                       left: `${pin.xPercent}%`,
                       top: `${pin.yPercent}%`,
                     }}
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: isSelected ? 1.1 : 1 }}
+                    whileHover={{ scale: 1.14 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 420,
+                      damping: 26,
+                      delay: 0.16 + index * 0.05,
+                    }}
                     className={cn(
-                      "absolute -translate-x-1/2 -translate-y-1/2 flex size-7 items-center justify-center rounded-full border text-xs font-mono font-medium transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "absolute -translate-x-1/2 -translate-y-1/2 flex size-7 items-center justify-center rounded-full border text-xs font-mono font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       isSelected
-                        ? "scale-110 border-card bg-copper text-copper-foreground ring-4 ring-copper/25"
-                        : "border-card bg-foreground/85 text-card hover:scale-105 hover:bg-primary"
+                        ? "border-card bg-copper text-copper-foreground ring-4 ring-copper/25"
+                        : "border-card bg-foreground/85 text-card hover:bg-primary"
                     )}
                   >
-                    {index + 1}
-                  </button>
+                    {isSelected && !shouldReduceMotion && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-full border border-copper"
+                        initial={{ scale: 1, opacity: 0.75 }}
+                        animate={{ scale: 1.8, opacity: 0 }}
+                        transition={{
+                          duration: 1.8,
+                          repeat: Infinity,
+                          ease: "easeOut",
+                        }}
+                      />
+                    )}
+                    <span className="relative z-10">{index + 1}</span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -138,35 +177,62 @@ export function BenchHero({
             <div className="flex flex-col gap-3 border-t border-border p-4">
               {activePin && (
                 <div className="flex flex-col justify-between gap-2 rounded-sm border border-border bg-muted/40 px-3 py-2.5 sm:flex-row sm:items-center">
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-foreground">
-                        {activePin.label}
-                      </span>
-                      <span className="font-mono text-xs text-primary">
-                        {activePin.spec}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {activePin.detail}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {pins.map((pin, idx) => (
-                      <button
-                        key={pin.id}
-                        type="button"
-                        onClick={() => setActivePinId(pin.id)}
-                        className={cn(
-                          "rounded-sm border px-2 py-0.5 font-mono text-xs transition-colors",
-                          activePin.id === pin.id
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-card text-muted-foreground hover:text-foreground"
-                        )}
+                  <div className="min-h-10 flex-1 overflow-hidden">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activePin.id}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: "easeOut" }}
+                        className="flex flex-col gap-0.5"
                       >
-                        {idx + 1}
-                      </button>
-                    ))}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {activePin.label}
+                          </span>
+                          <span className="font-mono text-xs text-primary">
+                            {activePin.spec}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {activePin.detail}
+                        </p>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {pins.map((pin, idx) => {
+                      const selected = activePin.id === pin.id;
+                      return (
+                        <button
+                          key={pin.id}
+                          type="button"
+                          onClick={() => setActivePinId(pin.id)}
+                          aria-label={`Select subsystem ${idx + 1}: ${pin.label}`}
+                          className={cn(
+                            "relative rounded-sm border px-2 py-0.5 font-mono text-xs transition-colors",
+                            selected
+                              ? "border-primary text-primary-foreground"
+                              : "border-border bg-card text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {selected && (
+                            <motion.span
+                              layoutId="bench-pin-tab"
+                              transition={{
+                                type: "spring",
+                                bounce: 0.18,
+                                duration: 0.28,
+                              }}
+                              className="absolute inset-0 bg-primary"
+                            />
+                          )}
+                          <span className="relative z-10">{idx + 1}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -190,7 +256,7 @@ export function BenchHero({
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

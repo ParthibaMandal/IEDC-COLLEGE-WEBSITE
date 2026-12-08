@@ -156,9 +156,22 @@ export function ProjectGallery({
             Filter prototypes by engineering domain, cohort year, or controller platform.
           </p>
         </div>
-        <p className="font-mono text-xs text-muted-foreground">
-          Showing {filtered.length} of {domainCounts.All} builds
-        </p>
+        <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+          <span>Showing</span>
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={filtered.length}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.14 }}
+              className="inline-block font-medium text-foreground"
+            >
+              {filtered.length}
+            </motion.span>
+          </AnimatePresence>
+          <span>of {domainCounts.All} builds</span>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 rounded-md border border-border bg-card p-4">

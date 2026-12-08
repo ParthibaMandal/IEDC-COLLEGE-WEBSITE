@@ -1,6 +1,8 @@
 import { ArrowLeft, CheckCircle2, Cpu, Mail, Wrench } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LabPipeline } from "@/components/lab-pipeline";
+import { RevealSection } from "@/components/reveal-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -66,36 +68,37 @@ export default function LabPage() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">
-          {siteConfig.labCapabilities.map((cap) => (
-            <div
-              key={cap.title}
-              className="flex flex-col justify-between gap-4 rounded-md border border-border bg-card p-5"
-            >
-              <div className="flex flex-col gap-2">
-                <h3 className="font-heading text-lg font-semibold text-foreground">
-                  {cap.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {cap.description}
-                </p>
+          {siteConfig.labCapabilities.map((cap, index) => (
+            <RevealSection key={cap.title} delay={index * 0.05}>
+              <div className="flex h-full flex-col justify-between gap-4 rounded-md border border-border bg-card p-5">
+                <div className="flex flex-col gap-2">
+                  <h3 className="font-heading text-lg font-semibold text-foreground">
+                    {cap.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {cap.description}
+                  </p>
+                </div>
+                <ul className="flex flex-col gap-1.5 border-t border-border pt-3">
+                  {cap.equipment.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-center gap-2 font-mono text-xs text-foreground"
+                    >
+                      <Cpu
+                        className="size-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="flex flex-col gap-1.5 border-t border-border pt-3">
-                {cap.equipment.map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-center gap-2 font-mono text-xs text-foreground"
-                  >
-                    <Cpu
-                      className="size-3.5 shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </RevealSection>
           ))}
         </div>
+
+        <LabPipeline />
       </section>
 
       <section
