@@ -1,0 +1,701 @@
+import type { BuildStatus, HardwareDomain, HardwareProject } from "@/types/project";
+
+export const HARDWARE_PROJECTS: HardwareProject[] = [
+  {
+    slug: "autonomous-warehouse-rover",
+    title: "Kinetix AGV — Autonomous Campus Rover",
+    tagline:
+      "Omnidirectional ROS 2 indoor delivery rover with custom STM32 motor carrier PCB and 2D SLAM navigation.",
+    domain: "Robotics",
+    year: 2026,
+    semester: "S8 ECE & ME",
+    status: "Award Winner",
+    featured: true,
+    primaryPlatform: "Jetson Orin Nano + STM32F4",
+    coverImage: "/images/projects/autonomous-warehouse-rover.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/autonomous-warehouse-rover.jpg",
+        caption: "Assembled AGV chassis with top-mounted 360-degree LiDAR and 4-layer power carrier.",
+      },
+      {
+        src: "/images/projects/vision-sorting-arm.jpg",
+        caption: "Lab bench integration test alongside optical payload pick-and-place station.",
+      },
+    ],
+    calloutPins: [
+      {
+        id: "lidar",
+        label: "2D LiDAR Scanner",
+        spec: "RPLIDAR A2M12 · 12 m range",
+        detail: "10 Hz planar scan feed over UART to Jetson SLAM Toolbox node.",
+        xPercent: 50,
+        yPercent: 20,
+      },
+      {
+        id: "carrier-pcb",
+        label: "Custom Carrier PCB",
+        spec: "4-Layer FR4 · STM32F405",
+        detail: "Closed-loop PID wheel odometry at 1 kHz with isolated CAN transceiver.",
+        xPercent: 45,
+        yPercent: 54,
+      },
+      {
+        id: "drivetrain",
+        label: "Mecanum Drivetrain",
+        spec: "4x 24V BLDC · 1024 PPR Encoders",
+        detail: "Holonomic strafe capability inside narrow 90 cm makerspace aisles.",
+        xPercent: 46,
+        yPercent: 76,
+      },
+    ],
+    problemStatement:
+      "Moving heavy lab kits and test equipment between the electronics block and mechanical workshop requires manual cart trips and lacks payload logging. Existing commercial AGVs are cost-prohibitive for university makerspaces.",
+    architectureSummary:
+      "A Jetson Orin Nano runs ROS 2 Humble with Nav2 and SLAM Toolbox, consuming 2D LiDAR scans and RealSense depth frames. Low-level wheel velocity control is offloaded to a custom STM32F405 4-layer carrier board driving four 24V brushless motors over CAN bus with hardware emergency-stop interlocks.",
+    lessonsLearned:
+      "Early revisions suffered I2C encoder noise from high-current motor PWM lines. Switching to differential CAN transceivers and splitting analog/power ground planes eliminated packet drops under stall loads.",
+    keySpecs: [
+      { label: "Payload Capacity", value: "18 kg" },
+      { label: "Max Velocity", value: "1.4 m/s" },
+      { label: "Battery Endurance", value: "3.5 hrs (24V 10Ah LiFePO4)" },
+      { label: "Localization Accuracy", value: "±2.5 cm" },
+    ],
+    bom: [
+      {
+        partName: "NVIDIA Jetson Orin Nano 8GB",
+        partNumber: "945-13766-0000-000",
+        category: "Compute",
+        quantity: 1,
+        notes: "Runs ROS 2 Nav2 stack and obstacle avoidance",
+      },
+      {
+        partName: "STM32F405RGT6 Microcontroller",
+        partNumber: "STM32F405RGT6",
+        category: "Compute",
+        quantity: 1,
+        notes: "Real-time 1 kHz PID motor loop",
+      },
+      {
+        partName: "RPLIDAR A2M12 360° Laser Scanner",
+        partNumber: "SLAMTEC-A2M12",
+        category: "Sensor",
+        quantity: 1,
+      },
+      {
+        partName: "Intel RealSense Depth Camera",
+        partNumber: "D435i",
+        category: "Sensor",
+        quantity: 1,
+        notes: "Detects overhanging table edges below LiDAR plane",
+      },
+      {
+        partName: "Texas Instruments CAN Transceiver",
+        partNumber: "SN65HVD230DR",
+        category: "PCB",
+        quantity: 2,
+      },
+      {
+        partName: "24V 10Ah LiFePO4 Battery Pack + BMS",
+        partNumber: "IEDC-BAT-2410",
+        category: "Power",
+        quantity: 1,
+      },
+    ],
+    team: [
+      {
+        name: "Arjun Menon",
+        role: "Firmware & Control Systems",
+        department: "Electronics & Communication",
+        batchYear: 2026,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Diya Krishnan",
+        role: "ROS 2 Navigation & SLAM",
+        department: "Computer Science",
+        batchYear: 2026,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Rohan Nair",
+        role: "Chassis & CNC Fabrication",
+        department: "Mechanical Engineering",
+        batchYear: 2026,
+      },
+    ],
+    mentor: "Dr. Suresh Babu, Faculty Advisor (ECE)",
+    links: {
+      github: "https://github.com/iedc-college/kinetix-agv",
+      cad: "https://github.com/iedc-college/kinetix-agv/tree/main/cad",
+      schematic: "https://github.com/iedc-college/kinetix-agv/tree/main/pcb",
+    },
+  },
+  {
+    slug: "lorawan-air-quality-node",
+    title: "VayuMesh — Solar LoRaWAN Air Quality Node",
+    tagline:
+      "Ultra-low-power ESP32-S3 and SX1262 outdoor particulate monitor running 14 days on a single 18650 solar cycle.",
+    domain: "IoT",
+    year: 2026,
+    semester: "S6 ECE",
+    status: "Deployed",
+    primaryPlatform: "ESP32-S3 + SX1262",
+    coverImage: "/images/projects/lorawan-air-quality-node.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/lorawan-air-quality-node.jpg",
+        caption: "Weatherproof ASA enclosure opened to expose the 4-layer LoRaWAN sensor PCB.",
+      },
+    ],
+    problemStatement:
+      "Campus sustainability teams lacked hyperlocal PM2.5, VOC, and heat-index telemetry across construction zones and parking areas where Wi-Fi coverage does not reach.",
+    architectureSummary:
+      "Six custom sensor nodes wake every 10 minutes from deep sleep (24 µA quiescent draw), spin up a Sensirion SPS30 laser dust sensor for 15 seconds, read BME680 gas/temperature metrics, and transmit compact CBOR payloads over 865 MHz LoRaWAN to a rooftop ChirpStack gateway.",
+    lessonsLearned:
+      "Standard TP4056 chargers wasted solar harvest in morning shade. Replacing them with a BQ25570 energy-harvesting IC boosted cloudy-day charging efficiency by 41%.",
+    keySpecs: [
+      { label: "Sleep Current", value: "24 µA" },
+      { label: "Link Range (Campus)", value: "2.8 km LOS" },
+      { label: "Radio Band", value: "IN865 MHz LoRa" },
+      { label: "Enclosure Rating", value: "IP65 ASA Print" },
+    ],
+    bom: [
+      {
+        partName: "Espressif ESP32-S3-WROOM-1",
+        partNumber: "ESP32-S3-WROOM-1-N8",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "Semtech LoRa Transceiver Module",
+        partNumber: "SX1262IMLTRT",
+        category: "PCB",
+        quantity: 1,
+      },
+      {
+        partName: "Sensirion PM2.5 Laser Sensor",
+        partNumber: "SPS30",
+        category: "Sensor",
+        quantity: 1,
+      },
+      {
+        partName: "Bosch Environmental Sensor",
+        partNumber: "BME680",
+        category: "Sensor",
+        quantity: 1,
+      },
+      {
+        partName: "TI Nano-Power Solar Harvester",
+        partNumber: "BQ25570RGRR",
+        category: "Power",
+        quantity: 1,
+      },
+    ],
+    team: [
+      {
+        name: "Neha Thomas",
+        role: "PCB Layout & RF Matching",
+        department: "Electronics & Communication",
+        batchYear: 2027,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Karthik Raj",
+        role: "Embedded C & ChirpStack",
+        department: "Computer Science",
+        batchYear: 2027,
+      },
+    ],
+    mentor: "Prof. Anjali Varghese (IoT Lab)",
+    links: {
+      github: "https://github.com/iedc-college/vayumesh-lora",
+      schematic: "https://github.com/iedc-college/vayumesh-lora/tree/main/kicad",
+    },
+  },
+  {
+    slug: "artix7-fpga-dsp-analyzer",
+    title: "Spectra7 — Artix-7 FPGA Audio FFT Analyzer",
+    tagline:
+      "Hardware-accelerated 1024-point streaming FFT spectrum analyzer with dual 24-bit ADC front-end and SPI TFT readout.",
+    domain: "VLSI & FPGA",
+    year: 2025,
+    semester: "S7 ECE",
+    status: "Prototype",
+    primaryPlatform: "Xilinx Artix-7 XC7A35T",
+    coverImage: "/images/projects/artix7-fpga-dsp-analyzer.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/artix7-fpga-dsp-analyzer.jpg",
+        caption: "Custom Artix-7 carrier board with BNC analog front-end and live FFT display.",
+      },
+    ],
+    problemStatement:
+      "Microcontroller-based FFT analyzers struggle with sub-millisecond latency at 192 kHz stereo sampling when students debug analog audio filters and class-D amplifiers in the lab.",
+    architectureSummary:
+      "Written entirely in SystemVerilog on an Artix-7 XC7A35T FPGA, a pipelined Radix-2^2 SDF FFT core processes 24-bit I2S samples from dual low-noise op-amp BNC front-ends. Peak-hold frequency bins stream at 60 FPS over SPI DMA to an onboard IPS LCD.",
+    lessonsLearned:
+      "Routing high-speed clock signals near unshielded analog BNC traces introduced a 48 kHz spur. Adding guard vias and an LDO-isolated analog rail dropped the noise floor to -96 dBFS.",
+    keySpecs: [
+      { label: "FFT Resolution", value: "1024-pt Radix-2" },
+      { label: "Sample Rate", value: "192 kSPS / 24-bit" },
+      { label: "Dynamic Range", value: "96 dB" },
+      { label: "Frame Latency", value: "5.3 ms" },
+    ],
+    bom: [
+      {
+        partName: "AMD Xilinx Artix-7 FPGA",
+        partNumber: "XC7A35T-1FTG256C",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "Cirrus Logic 24-bit Audio ADC",
+        partNumber: "CS5361-KZZ",
+        category: "Sensor",
+        quantity: 1,
+      },
+      {
+        partName: "Precision Low-Noise Op-Amp",
+        partNumber: "OPA1612AIDR",
+        category: "PCB",
+        quantity: 2,
+      },
+      {
+        partName: "6-Layer Impedance Controlled PCB",
+        partNumber: "SPECTRA7-REV-B",
+        category: "PCB",
+        quantity: 1,
+      },
+      {
+        partName: "2.8-inch IPS SPI Display",
+        partNumber: "ILI9341-280",
+        category: "Mechanical",
+        quantity: 1,
+      },
+    ],
+    team: [
+      {
+        name: "Vishnu Prasad",
+        role: "SystemVerilog RTL & Timing",
+        department: "Electronics & Communication",
+        batchYear: 2026,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Meera Jayakumar",
+        role: "Analog Front-End & 6-Layer PCB",
+        department: "Electronics & Communication",
+        batchYear: 2026,
+      },
+    ],
+    mentor: "Dr. R. Subramanian (VLSI Design Group)",
+    links: {
+      github: "https://github.com/iedc-college/spectra7-fpga",
+      schematic: "https://github.com/iedc-college/spectra7-fpga/tree/main/hardware",
+    },
+  },
+  {
+    slug: "mppt-solar-micro-inverter",
+    title: "HeliosSync — 400W Bi-Directional MPPT Controller",
+    tagline:
+      "Synchronous buck-boost solar MPPT stage built with GaN FETs and STM32G4 high-resolution PWM telemetry.",
+    domain: "Power & Energy",
+    year: 2025,
+    semester: "S8 EEE",
+    status: "Deployed",
+    primaryPlatform: "STM32G474RE",
+    coverImage: "/images/projects/mppt-solar-micro-inverter.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/mppt-solar-micro-inverter.jpg",
+        caption: "2 oz copper power board with toroidal inductors and CNC-milled aluminum heatsink.",
+      },
+    ],
+    problemStatement:
+      "Campus solar microgrid testbeds lose up to 18% harvest efficiency during partial cloud shading when using slow perturb-and-observe PWM controllers.",
+    architectureSummary:
+      "An STM32G474RE drives a 150 kHz synchronous four-switch buck-boost stage using 184 ps high-resolution timers. Incremental conductance MPPT tracks rapid irradiance swings while isolated Hall-effect current sensors feed a Modbus RS-485 energy logger.",
+    lessonsLearned:
+      "Gate-drive ringing damaged two early MOSFET bridges at 48V input. Shortening the Kelvin source return trace and tuning 4.7-ohm gate resistors produced clean sub-15 ns switching edges.",
+    keySpecs: [
+      { label: "Peak Efficiency", value: "97.4%" },
+      { label: "Rated Power", value: "400 W (12–60V DC)" },
+      { label: "Switching Frequency", value: "150 kHz" },
+      { label: "Copper Weight", value: "2 oz FR4" },
+    ],
+    bom: [
+      {
+        partName: "STM32G474 Mixed-Signal MCU",
+        partNumber: "STM32G474RET6",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "100V Low-RDS(on) Power MOSFET",
+        partNumber: "IPT015N10N5",
+        category: "Power",
+        quantity: 4,
+      },
+      {
+        partName: "Isolated Half-Bridge Gate Driver",
+        partNumber: "UCC21520DW",
+        category: "Power",
+        quantity: 2,
+      },
+      {
+        partName: "30A Hall-Effect Current Sensor",
+        partNumber: "ACS724LLCTR-30AB",
+        category: "Sensor",
+        quantity: 2,
+      },
+      {
+        partName: "Custom Wound Sendust Toroid 47 µH",
+        partNumber: "IEDC-IND-47U",
+        category: "Power",
+        quantity: 2,
+      },
+    ],
+    team: [
+      {
+        name: "Adithya S.",
+        role: "Power Stage & Thermal Design",
+        department: "Electrical & Electronics",
+        batchYear: 2025,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Fathima Zahra",
+        role: "MPPT Control Firmware & Modbus",
+        department: "Electrical & Electronics",
+        batchYear: 2025,
+      },
+    ],
+    mentor: "Prof. George Mathew (Power Electronics Lab)",
+    links: {
+      github: "https://github.com/iedc-college/heliossync-mppt",
+      schematic: "https://github.com/iedc-college/heliossync-mppt/tree/main/pcb",
+    },
+  },
+  {
+    slug: "emg-bionic-prosthetic-hand",
+    title: "Sparsh — Myoelectric Bionic Hand",
+    tagline:
+      "Multi-grip 3D-printed prosthetic hand driven by dual-channel dry-electrode EMG signal classification on RP2040.",
+    domain: "Assistive Tech",
+    year: 2025,
+    semester: "S6 BME & ECE",
+    status: "Award Winner",
+    primaryPlatform: "Raspberry Pi RP2040",
+    coverImage: "/images/projects/emg-bionic-prosthetic-hand.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/emg-bionic-prosthetic-hand.jpg",
+        caption: "Carbon-nylon articulated hand linked to custom forearm analog EMG front-end PCB.",
+      },
+    ],
+    problemStatement:
+      "Commercial myoelectric prosthetics cost thousands of dollars and require clinical calibration, locking out low-income amputees and student rehabilitation workshops.",
+    architectureSummary:
+      "A two-channel instrumentation amplifier + notch filter board extracts forearm muscle EMG potentials (20–450 Hz). An RP2040 runs a lightweight 4-class TinyML classifier on dual cores to actuate five tendon-driven micro-servos into power, pinch, and tripod grips.",
+    lessonsLearned:
+      "Dry stainless electrodes drifted when skin perspired during 30-minute tests. Adding a driven right-leg (DRL) reference circuit stabilized common-mode 50 Hz mains rejection.",
+    keySpecs: [
+      { label: "Total BOM Cost", value: "₹6,800 (~$82)" },
+      { label: "Total Mass", value: "410 g" },
+      { label: "Grip Latency", value: "85 ms" },
+      { label: "Supported Grips", value: "4 Functional Modes" },
+    ],
+    bom: [
+      {
+        partName: "Raspberry Pi RP2040 MCU",
+        partNumber: "SC0914",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "Precision Instrumentation Amplifier",
+        partNumber: "INA333AIDGKR",
+        category: "Sensor",
+        quantity: 2,
+      },
+      {
+        partName: "Metal-Gear Micro Linear Servo",
+        partNumber: "MG90S-TENDON",
+        category: "Actuator",
+        quantity: 5,
+      },
+      {
+        partName: "Carbon-Fiber Nylon PA12 Chassis",
+        partNumber: "SPARSH-SHELL-V3",
+        category: "Mechanical",
+        quantity: 1,
+      },
+    ],
+    team: [
+      {
+        name: "Sneha Pillai",
+        role: "Biomedical Analog Front-End",
+        department: "Biomedical Engineering",
+        batchYear: 2026,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Gautham Krishna",
+        role: "Mechanical Tendon Linkage & CAD",
+        department: "Mechanical Engineering",
+        batchYear: 2026,
+      },
+      {
+        name: "Amina Salim",
+        role: "RP2040 TinyML Inference",
+        department: "Electronics & Communication",
+        batchYear: 2026,
+      },
+    ],
+    mentor: "Dr. Priya Nair (Biomedical Instrumentation)",
+    links: {
+      github: "https://github.com/iedc-college/sparsh-prosthetic",
+      cad: "https://github.com/iedc-college/sparsh-prosthetic/tree/main/stl",
+    },
+  },
+  {
+    slug: "stm32-cnc-pcb-mill",
+    title: "TraceMill — Desktop STM32 PCB Isolation Router",
+    tagline:
+      "Open-hardware 3-axis CNC isolation mill achieving 0.25 mm trace clearance using grblHAL and TMC2209 silent drivers.",
+    domain: "Embedded",
+    year: 2024,
+    semester: "S7 ME & ECE",
+    status: "Deployed",
+    primaryPlatform: "STM32F411 + grblHAL",
+    coverImage: "/images/projects/stm32-cnc-pcb-mill.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/stm32-cnc-pcb-mill.jpg",
+        caption: "2020 extrusion gantry with custom STM32F411 grblHAL controller and FR4 copper blank.",
+      },
+    ],
+    problemStatement:
+      "Waiting 10 days for external PCB fabrication stalls iterative hardware prototyping during 48-hour college hackathons and semester lab sprints.",
+    architectureSummary:
+      "Built on 2040 V-slot aluminum extrusions and 12 mm linear rails, the router runs grblHAL on an STM32F411 controller with TMC2209 UART stepper drivers and an electrical copper-contact height probe that auto-levels warped FR4 sheets prior to V-bit isolation milling.",
+    lessonsLearned:
+      "FR4 sheet bow of just 0.15 mm ruined fine 0603 pads. Implementing a 5x5 electrical touch-probe heightmap interpolation fixed trace width consistency across the entire 160x100 mm bed.",
+    keySpecs: [
+      { label: "Work Envelope", value: "160 × 100 × 35 mm" },
+      { label: "Min Trace / Space", value: "0.25 mm / 0.25 mm" },
+      { label: "XY Repeatability", value: "±0.02 mm" },
+      { label: "Spindle Speed", value: "12,000 RPM BLDC" },
+    ],
+    bom: [
+      {
+        partName: "STM32F411CEU6 Controller MCU",
+        partNumber: "STM32F411CEU6",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "Trinamic Silent Stepper Driver",
+        partNumber: "TMC2209-LA",
+        category: "Actuator",
+        quantity: 3,
+      },
+      {
+        partName: "NEMA-17 Bipolar Stepper Motor",
+        partNumber: "17HS4401S",
+        category: "Actuator",
+        quantity: 3,
+      },
+      {
+        partName: "T8 Leadscrew & Anti-Backlash Nut",
+        partNumber: "T8-2MM-PITCH",
+        category: "Mechanical",
+        quantity: 3,
+      },
+    ],
+    team: [
+      {
+        name: "Vivek Sankar",
+        role: "Gantry Mechanics & Spindle Mount",
+        department: "Mechanical Engineering",
+        batchYear: 2025,
+      },
+      {
+        name: "Rahul Dev",
+        role: "grblHAL Port & Stepper PCB",
+        department: "Electronics & Communication",
+        batchYear: 2025,
+        githubUrl: "https://github.com",
+      },
+    ],
+    mentor: "IEDC Makerspace Fabrication Team",
+    links: {
+      github: "https://github.com/iedc-college/tracemill-pcb",
+      cad: "https://github.com/iedc-college/tracemill-pcb/tree/main/step",
+    },
+  },
+  {
+    slug: "vision-sorting-arm",
+    title: "SortBot-5 — Vision-Guided SMD Component Sorter",
+    tagline:
+      "5-DOF serial-bus servo arm paired with overhead Raspberry Pi 5 camera to classify and bin mixed lab resistors and ICs.",
+    domain: "Robotics",
+    year: 2024,
+    semester: "S5 CSE & ECE",
+    status: "Prototype",
+    primaryPlatform: "Raspberry Pi 5 + ESP32",
+    coverImage: "/images/projects/vision-sorting-arm.jpg",
+    galleryImages: [
+      {
+        src: "/images/projects/vision-sorting-arm.jpg",
+        caption: "5-DOF aluminum arm positioned over diffused backlight component sorting tray.",
+      },
+    ],
+    problemStatement:
+      "Hundreds of loose through-hole resistors, DIP packages, and connectors accumulate in mixed lab bins after every semester project showcase.",
+    architectureSummary:
+      "A Raspberry Pi 5 runs OpenCV color-band decoding and lightweight YOLO package classification from an overhead diffused LED tray. Target coordinates map via inverse kinematics to an ESP32 servo bridge driving five daisy-chained Feetech STS3215 serial bus servos.",
+    lessonsLearned:
+      "Overhead lab fluorescent glare threw off resistor color-band HSV thresholds. Adding a ring diffuser around the camera lens stabilized classification accuracy above 94%.",
+    keySpecs: [
+      { label: "Pick Cycle Time", value: "3.2 s / part" },
+      { label: "Repeatability", value: "±1.2 mm" },
+      { label: "Sorting Accuracy", value: "94.6%" },
+      { label: "Degrees of Freedom", value: "5 + Parallel Gripper" },
+    ],
+    bom: [
+      {
+        partName: "Raspberry Pi 5 (8GB)",
+        partNumber: "RPI5-8GB",
+        category: "Compute",
+        quantity: 1,
+      },
+      {
+        partName: "Feetech Smart Serial Bus Servo",
+        partNumber: "STS3215-7.4V",
+        category: "Actuator",
+        quantity: 6,
+      },
+      {
+        partName: "Raspberry Pi Camera Module 3",
+        partNumber: "SC0872",
+        category: "Sensor",
+        quantity: 1,
+      },
+      {
+        partName: "Laser-Cut 5052 Aluminum Brackets",
+        partNumber: "SORTBOT-ARM-ALU",
+        category: "Mechanical",
+        quantity: 1,
+      },
+    ],
+    team: [
+      {
+        name: "Ananya Menon",
+        role: "Computer Vision Pipeline",
+        department: "Computer Science",
+        batchYear: 2026,
+        githubUrl: "https://github.com",
+      },
+      {
+        name: "Nikhil Varma",
+        role: "Inverse Kinematics & Servo Bus",
+        department: "Electronics & Communication",
+        batchYear: 2026,
+      },
+    ],
+    links: {
+      github: "https://github.com/iedc-college/sortbot-5",
+    },
+  },
+];
+
+export function getProjectBySlug(slug: string): HardwareProject | undefined {
+  return HARDWARE_PROJECTS.find((p) => p.slug === slug);
+}
+
+export function getFeaturedProject(): HardwareProject {
+  return HARDWARE_PROJECTS.find((p) => p.featured) ?? HARDWARE_PROJECTS[0];
+}
+
+export function getRelatedProjects(
+  project: HardwareProject,
+  limit = 3
+): HardwareProject[] {
+  return HARDWARE_PROJECTS.filter((p) => p.slug !== project.slug)
+    .sort((a, b) => {
+      const aSameDomain = a.domain === project.domain ? 1 : 0;
+      const bSameDomain = b.domain === project.domain ? 1 : 0;
+      if (aSameDomain !== bSameDomain) return bSameDomain - aSameDomain;
+      return b.year - a.year;
+    })
+    .slice(0, limit);
+}
+
+export function getUniqueYears(): number[] {
+  return Array.from(new Set(HARDWARE_PROJECTS.map((p) => p.year))).sort(
+    (a, b) => b - a
+  );
+}
+
+export function getDomainCounts(): Record<HardwareDomain | "All", number> {
+  const counts: Record<string, number> = {
+    All: HARDWARE_PROJECTS.length,
+  };
+  for (const project of HARDWARE_PROJECTS) {
+    counts[project.domain] = (counts[project.domain] ?? 0) + 1;
+  }
+  return counts as Record<HardwareDomain | "All", number>;
+}
+
+export interface ProjectFilterInput {
+  query?: string;
+  domain?: HardwareDomain | "All";
+  year?: number | "All";
+  status?: BuildStatus | "All";
+  sort?: "newest" | "alpha";
+}
+
+export function filterProjects({
+  query = "",
+  domain = "All",
+  year = "All",
+  status = "All",
+  sort = "newest",
+}: ProjectFilterInput): HardwareProject[] {
+  const q = query.trim().toLowerCase();
+
+  const filtered = HARDWARE_PROJECTS.filter((project) => {
+    if (domain !== "All" && project.domain !== domain) return false;
+    if (year !== "All" && project.year !== year) return false;
+    if (status !== "All" && project.status !== status) return false;
+
+    if (!q) return true;
+
+    const searchable = [
+      project.title,
+      project.tagline,
+      project.domain,
+      project.primaryPlatform,
+      project.semester,
+      ...project.team.map((m) => m.name),
+      ...project.bom.map((b) => `${b.partName} ${b.partNumber}`),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(q);
+  });
+
+  if (sort === "alpha") {
+    return [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  return [...filtered].sort((a, b) => {
+    if (b.year !== a.year) return b.year - a.year;
+    if (a.featured && !b.featured) return -1;
+    if (!a.featured && b.featured) return 1;
+    return a.title.localeCompare(b.title);
+  });
+}
