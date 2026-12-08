@@ -1,5 +1,6 @@
 (function () {
   const {
+    HARDWARE_PROJECTS,
     siteConfig,
     getProjectBySlug,
     getFeaturedProject,
@@ -16,13 +17,24 @@
   renderFooter();
 
   const params = new URLSearchParams(window.location.search);
-  const slug = params.get("slug");
-  const project = (slug && getProjectBySlug(slug)) || getFeaturedProject();
+  const requestedSlug = params.get("slug");
+  const matched = requestedSlug ? getProjectBySlug(requestedSlug) : null;
+  const isMissingSlug = Boolean(requestedSlug && !matched);
+  const project = matched || getFeaturedProject();
   const root = document.getElementById("project-detail-root");
 
   if (!root || !project) return;
 
   document.title = `${project.title} | ${siteConfig.shortName}`;
+
+  const missingNoticeHtml = isMissingSlug
+    ? `
+      <div class="notice-banner" role="status">
+        <span>Build “${escapeHtml(requestedSlug)}” was not found — showing featured lab prototype instead.</span>
+        <a href="index.html#works" style="font-weight:600;color:var(--accent-lab);text-decoration:underline">Browse all builds</a>
+      </div>
+    `
+    : "";
 
   const linksHtml = [
     project.links.github
@@ -95,7 +107,7 @@
                   data-gallery-idx="${idx}"
                   aria-label="View image ${idx + 1}: ${escapeHtml(img.caption)}"
                 >
-                  <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.caption)}" />
+                  <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.caption)}" width="320" height="180" />
                 </button>
               `
             )
@@ -105,9 +117,18 @@
       : "";
 
   const categories = Array.from(new Set(project.bom.map((b) => b.category)));
+  const currentIdx = HARDWARE_PROJECTS.findIndex((p) => p.slug === project.slug);
+  const prevProject =
+    HARDWARE_PROJECTS[
+      (currentIdx - 1 + HARDWARE_PROJECTS.length) % HARDWARE_PROJECTS.length
+    ];
+  const nextProject =
+    HARDWARE_PROJECTS[(currentIdx + 1) % HARDWARE_PROJECTS.length];
   const related = getRelatedProjects(project, 3);
 
   root.innerHTML = `
+    ${missingNoticeHtml}
+
     <div style="display:flex;flex-direction:column;gap:1.125rem">
       <nav aria-label="Breadcrumb" class="breadcrumb">
         <a href="index.html#works">All Builds</a>
@@ -135,7 +156,16 @@
       <div>
         <figure class="gallery-main" style="margin:0">
           <div class="gallery-stage">
-            <img id="gallery-main-img" src="${escapeHtml(images[0].src)}" alt="${escapeHtml(images[0].caption || project.title)}" />
+            <img id="gallery-main-img" src="${escapeHtml(images[0].src)}" alt="${escapeHtml(images[0].caption || project.title)}" width="1280" height="720" fetchpriority="high" />
+            <button type="button" id="gallery-zoom-btn" class="gallery-zoom-btn" aria-label="Inspect prototype photo fullscreen">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+              Inspect
+            </button>
           </div>
           <figcaption id="gallery-main-caption" class="gallery-caption">${escapeHtml(images[0].caption)}</figcaption>
         </figure>
@@ -181,16 +211,18 @@
           <h2 style="font-size:1.25rem;font-weight:600">Bill of Materials (BOM)</h2>
           <p style="font-size:0.75rem;color:var(--ink-secondary)">Key electronic and mechanical components used in this revision.</p>
         </div>
-        <div id="bom-filter-tabs" style="display:flex;flex-wrap:wrap;gap:0.375rem">
-          <button type="button" class="pin-tab is-active" data-bom-cat="All">All (${project.bom.length})</button>
+        <div id="bom-filter-tabs" role="tablist" aria-label="Filter bill of materials by category" style="display:flex;flex-wrap:wrap;gap:0.375rem">
+          <button type="button" role="tab" aria-selected="true" class="pin-tab is-active" data-bom-cat="All">All (${project.bom.length})</button>
           ${categories
             .map(
               (cat) =>
-                `<button type="button" class="pin-tab" data-bom-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+                `<button type="button" role="tab" aria-selected="false" class="pin-tab" data-bom-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
             )
             .join("")}
         </div>
       </div>
+
+      <span id="bom-copy-status" class="sr-only" aria-live="polite"></span>
 
       <div class="bom-table-wrap">
         <table class="bom-table">
@@ -208,7 +240,18 @@
       </div>
     </section>
 
-    <section style="display:flex;flex-direction:column;gap:1.25rem;padding-top:2rem;border-top:1px solid var(--hairline)">
+    <nav aria-label="Case study pagination" class="case-pager">
+      <a href="project.html?slug=${encodeURIComponent(prevProject.slug)}" class="pager-link">
+        <span class="mono" style="font-size:0.75rem;color:var(--ink-secondary)">← Previous Build</span>
+        <span style="font-family:var(--font-heading);font-size:1rem;font-weight:600">${escapeHtml(prevProject.title)}</span>
+      </a>
+      <a href="project.html?slug=${encodeURIComponent(nextProject.slug)}" class="pager-link pager-link--next">
+        <span class="mono" style="font-size:0.75rem;color:var(--ink-secondary)">Next Build →</span>
+        <span style="font-family:var(--font-heading);font-size:1rem;font-weight:600">${escapeHtml(nextProject.title)}</span>
+      </a>
+    </nav>
+
+    <section style="display:flex;flex-direction:column;gap:1.25rem;padding-top:1rem">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
         <h2 style="font-size:1.35rem;font-weight:600">Related Lab Builds</h2>
         <a href="index.html#works" class="btn btn-outline btn-sm">Back to Portfolio</a>
@@ -217,16 +260,39 @@
         ${related.map((item, idx) => renderProjectCardHtml(item, idx)).join("")}
       </div>
     </section>
+
+    <dialog id="image-lightbox" class="lightbox-dialog" aria-labelledby="lightbox-title">
+      <div class="lightbox-head">
+        <span id="lightbox-title" style="font-size:0.8125rem;font-weight:600">${escapeHtml(project.title)}</span>
+        <button type="button" id="lightbox-close" class="btn btn-ghost btn-icon" aria-label="Close fullscreen preview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="${escapeHtml(images[0].src)}" alt="${escapeHtml(images[0].caption || project.title)}" />
+      </div>
+      <div id="lightbox-caption" class="gallery-caption">${escapeHtml(images[0].caption)}</div>
+    </dialog>
   `;
 
-  // Gallery Switcher
+  // Gallery Switcher & Lightbox
+  let currentImageIndex = 0;
   const mainImg = document.getElementById("gallery-main-img");
   const mainCaption = document.getElementById("gallery-main-caption");
+  const zoomBtn = document.getElementById("gallery-zoom-btn");
+  const lightbox = document.getElementById("image-lightbox");
+  const lightboxImg = document.getElementById("lightbox-img");
+  const lightboxCaption = document.getElementById("lightbox-caption");
+  const lightboxClose = document.getElementById("lightbox-close");
+
   root.querySelectorAll("[data-gallery-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.getAttribute("data-gallery-idx"));
       const next = images[idx];
       if (!next || !mainImg || !mainCaption) return;
+      currentImageIndex = idx;
 
       root
         .querySelectorAll("[data-gallery-idx]")
@@ -243,9 +309,34 @@
     });
   });
 
-  // BOM Filtering & Part Copy
+  if (zoomBtn && lightbox && typeof lightbox.showModal === "function") {
+    zoomBtn.addEventListener("click", () => {
+      const img = images[currentImageIndex] || images[0];
+      if (lightboxImg) {
+        lightboxImg.src = img.src;
+        lightboxImg.alt = img.caption || project.title;
+      }
+      if (lightboxCaption) lightboxCaption.textContent = img.caption || "";
+      lightbox.showModal();
+    });
+
+    if (lightboxClose) {
+      lightboxClose.addEventListener("click", () => lightbox.close());
+    }
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) lightbox.close();
+    });
+  }
+
+  // BOM Filtering & In-Place Copy Feedback
   const bomTbody = document.getElementById("bom-tbody");
+  const bomCopyStatus = document.getElementById("bom-copy-status");
   let activeBomCat = "All";
+
+  const copyIconSvg =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>';
+  const checkIconSvg =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent-lab)" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>';
 
   function renderBomRows() {
     if (!bomTbody) return;
@@ -263,10 +354,7 @@
               <div style="display:inline-flex;align-items:center;gap:0.375rem">
                 <code class="part-code">${escapeHtml(item.partNumber)}</code>
                 <button type="button" class="btn btn-ghost btn-icon-xs" data-copy-part="${escapeHtml(item.partNumber)}" aria-label="Copy part number ${escapeHtml(item.partNumber)}">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
+                  ${copyIconSvg}
                 </button>
               </div>
             </td>
@@ -283,10 +371,16 @@
         const part = btn.getAttribute("data-copy-part") || "";
         try {
           await navigator.clipboard.writeText(part);
-          btn.innerHTML =
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent-lab)" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>';
+          btn.innerHTML = checkIconSvg;
+          btn.setAttribute("aria-label", `Copied ${part}`);
+          if (bomCopyStatus) {
+            bomCopyStatus.textContent = `Copied part number ${part} to clipboard.`;
+          }
           setTimeout(() => {
-            renderBomRows();
+            if (btn.isConnected) {
+              btn.innerHTML = copyIconSvg;
+              btn.setAttribute("aria-label", `Copy part number ${part}`);
+            }
           }, 1200);
         } catch {
           // Ignore clipboard restrictions
@@ -298,10 +392,12 @@
   root.querySelectorAll("[data-bom-cat]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeBomCat = btn.getAttribute("data-bom-cat") || "All";
-      root
-        .querySelectorAll("[data-bom-cat]")
-        .forEach((b) => b.classList.remove("is-active"));
+      root.querySelectorAll("[data-bom-cat]").forEach((b) => {
+        b.classList.remove("is-active");
+        b.setAttribute("aria-selected", "false");
+      });
       btn.classList.add("is-active");
+      btn.setAttribute("aria-selected", "true");
       renderBomRows();
     });
   });

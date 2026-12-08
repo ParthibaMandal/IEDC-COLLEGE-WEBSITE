@@ -12,6 +12,7 @@
     statusBadgeHtml,
     renderProjectCardHtml,
     renderHeader,
+    setActiveNavKey,
     renderFooter,
     renderLabCapabilities,
     renderLabPipeline,
@@ -59,7 +60,7 @@
   const firstPins = (firstProject && firstProject.calloutPins) || [];
   let activePinId = firstPins[0] ? firstPins[0].id : "";
 
-  function renderSelectedSpreads() {
+  function renderSelectedSpreads(focusTargetSelector) {
     if (!spreadsRoot) return;
 
     spreadsRoot.innerHTML = selectedProjects
@@ -79,6 +80,7 @@
                     type="button"
                     class="callout-pin${isSelected ? " is-active" : ""}"
                     data-pin-id="${escapeHtml(pin.id)}"
+                    data-pin-role="stage"
                     style="left:${pin.xPercent}%;top:${pin.yPercent}%"
                     aria-label="Inspect ${escapeHtml(pin.label)}: ${escapeHtml(pin.spec)}"
                     aria-pressed="${isSelected ? "true" : "false"}"
@@ -97,7 +99,9 @@
                     type="button"
                     class="pin-tab${isSelected ? " is-active" : ""}"
                     data-pin-id="${escapeHtml(pin.id)}"
+                    data-pin-role="tab"
                     aria-label="Select subsystem ${pIdx + 1}: ${escapeHtml(pin.label)}"
+                    aria-pressed="${isSelected ? "true" : "false"}"
                   >${pIdx + 1}</button>
                 `;
               })
@@ -106,7 +110,7 @@
 
         const inspectorHtml = activePin
           ? `
-            <div class="pin-inspector">
+            <div class="pin-inspector" aria-live="polite">
               <div class="pin-spec-content">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem">
                   <span style="font-size:0.75rem;font-weight:600">${escapeHtml(activePin.label)}</span>
@@ -114,7 +118,7 @@
                 </div>
                 <p style="font-size:0.75rem;color:var(--ink-secondary)">${escapeHtml(activePin.detail)}</p>
               </div>
-              <div class="pin-tabs">${pinTabs}</div>
+              <div class="pin-tabs" role="group" aria-label="Subsystem callouts">${pinTabs}</div>
             </div>
           `
           : "";
@@ -144,7 +148,7 @@
                   ${statusBadgeHtml(project.status)}
                 </div>
                 <div class="bench-stage">
-                  <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" />
+                  <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" width="1280" height="720" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} />
                   ${pinButtons}
                 </div>
                 ${inspectorHtml}
@@ -183,14 +187,41 @@
 
     spreadsRoot.querySelectorAll("[data-pin-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activePinId = btn.getAttribute("data-pin-id") || "";
-        renderSelectedSpreads();
-        // Ensure revealed spreads stay visible after re-render
+        const pinId = btn.getAttribute("data-pin-id") || "";
+        const role = btn.getAttribute("data-pin-role") || "stage";
+        activePinId = pinId;
+        renderSelectedSpreads(
+          `[data-pin-id="${pinId}"][data-pin-role="${role}"]`
+        );
+        spreadsRoot
+          .querySelectorAll(".reveal")
+          .forEach((el) => el.classList.add("is-visible"));
+      });
+
+      btn.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const role = btn.getAttribute("data-pin-role") || "stage";
+        const currentIdx = firstPins.findIndex((p) => p.id === activePinId);
+        if (currentIdx === -1 || firstPins.length === 0) return;
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const nextIdx =
+          (currentIdx + delta + firstPins.length) % firstPins.length;
+        const nextPin = firstPins[nextIdx];
+        activePinId = nextPin.id;
+        renderSelectedSpreads(
+          `[data-pin-id="${nextPin.id}"][data-pin-role="${role}"]`
+        );
         spreadsRoot
           .querySelectorAll(".reveal")
           .forEach((el) => el.classList.add("is-visible"));
       });
     });
+
+    if (focusTargetSelector) {
+      const target = spreadsRoot.querySelector(focusTargetSelector);
+      if (target) target.focus();
+    }
   }
 
   renderSelectedSpreads();
@@ -217,11 +248,13 @@
 
   const domainTabsEl = document.getElementById("domain-tabs");
   const searchInput = document.getElementById("project-search");
+  const searchKbd = document.getElementById("search-kbd");
   const searchClearBtn = document.getElementById("search-clear");
   const yearSelect = document.getElementById("year-filter");
   const statusSelect = document.getElementById("status-filter");
   const sortSelect = document.getElementById("sort-filter");
   const resetBtn = document.getElementById("reset-filters");
+  const activeFiltersEl = document.getElementById("active-filters");
   const resultsCountEl = document.getElementById("results-count");
   const gridEl = document.getElementById("projects-grid");
   const emptyStateEl = document.getElementById("gallery-empty");
@@ -285,8 +318,70 @@
     });
   }
 
+  function renderActiveChips() {
+    if (!activeFiltersEl) return;
+    const chips = [];
+    if (state.domain !== "All") {
+      chips.push({ key: "domain", label: `Discipline: ${state.domain}` });
+    }
+    if (state.year !== "All") {
+      chips.push({ key: "year", label: `Cohort: ${state.year}` });
+    }
+    if (state.status !== "All") {
+      chips.push({ key: "status", label: `Status: ${state.status}` });
+    }
+    if (state.query.trim()) {
+      chips.push({ key: "query", label: `Search: “${state.query.trim()}”` });
+    }
+
+    if (chips.length === 0) {
+      activeFiltersEl.innerHTML = "";
+      activeFiltersEl.style.display = "none";
+      return;
+    }
+
+    activeFiltersEl.style.display = "flex";
+    activeFiltersEl.innerHTML =
+      chips
+        .map(
+          (chip) => `
+            <button type="button" class="filter-chip" data-clear-key="${chip.key}" aria-label="Remove ${escapeHtml(chip.label)}">
+              <span>${escapeHtml(chip.label)}</span>
+              <span aria-hidden="true">×</span>
+            </button>
+          `
+        )
+        .join("") +
+      `<button type="button" class="btn btn-ghost btn-sm" id="chips-clear-all" style="height:1.75rem;padding-inline:0.5rem;font-size:0.75rem">Clear all</button>`;
+
+    activeFiltersEl.querySelectorAll("[data-clear-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-clear-key");
+        if (key === "domain") state.domain = "All";
+        if (key === "year") {
+          state.year = "All";
+          if (yearSelect) yearSelect.value = "All";
+        }
+        if (key === "status") {
+          state.status = "All";
+          if (statusSelect) statusSelect.value = "All";
+        }
+        if (key === "query") {
+          state.query = "";
+          if (searchInput) searchInput.value = "";
+        }
+        syncUrl();
+        renderGallery();
+      });
+    });
+
+    const clearAll = document.getElementById("chips-clear-all");
+    if (clearAll) clearAll.addEventListener("click", resetAll);
+  }
+
   function renderGallery() {
     renderDomainTabs();
+    renderActiveChips();
 
     const filtered = filterProjects(state);
     const hasFilters =
@@ -298,8 +393,10 @@
     if (resetBtn) {
       resetBtn.style.display = hasFilters ? "inline-flex" : "none";
     }
-    if (searchClearBtn) {
-      searchClearBtn.style.display = state.query ? "inline-flex" : "none";
+    if (searchClearBtn && searchKbd) {
+      const hasQuery = state.query.length > 0;
+      searchClearBtn.style.display = hasQuery ? "inline-flex" : "none";
+      searchKbd.style.display = hasQuery ? "none" : "inline-block";
     }
     if (resultsCountEl) {
       resultsCountEl.textContent = `Showing ${filtered.length} of ${domainCounts.All} builds`;
@@ -354,6 +451,22 @@
     });
   }
 
+  document.addEventListener("keydown", (e) => {
+    if (
+      e.key === "/" &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      searchInput &&
+      document.activeElement &&
+      !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
+    ) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+
   if (yearSelect) {
     yearSelect.addEventListener("change", (e) => {
       state.year = e.target.value === "All" ? "All" : Number(e.target.value);
@@ -407,6 +520,25 @@
 
   const ctaLocation = document.getElementById("cta-location");
   if (ctaLocation) ctaLocation.textContent = siteConfig.location;
+
+  // Header Section Scroll Spy
+  if ("IntersectionObserver" in window) {
+    const sectionIds = ["selected", "works", "capabilities", "people"];
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveNavKey(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: "-35% 0px -55% 0px", threshold: 0 }
+    );
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) sectionObserver.observe(el);
+    });
+  }
 
   renderGallery();
   observeReveals();

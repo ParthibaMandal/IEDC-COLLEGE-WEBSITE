@@ -29,7 +29,7 @@
       <article class="editorial-card"${delayStyle}>
         <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="editorial-card-link">
           <div class="editorial-card-media">
-            <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" loading="lazy" />
+            <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" width="1280" height="720" loading="lazy" />
             <span class="reticle-tl" aria-hidden="true"></span>
             <span class="reticle-br" aria-hidden="true"></span>
             <div class="card-badge-left">
@@ -69,14 +69,14 @@
     const desktopLinks = siteConfig.navLinks
       .map((item) => {
         const activeClass = item.key === activeKey ? " is-active" : "";
-        return `<a href="${item.href}" class="nav-link${activeClass}">${escapeHtml(item.label)}</a>`;
+        return `<a href="${item.href}" data-nav-key="${escapeHtml(item.key)}" class="nav-link${activeClass}">${escapeHtml(item.label)}</a>`;
       })
       .join("");
 
     const mobileLinks = siteConfig.navLinks
       .map((item) => {
         const activeClass = item.key === activeKey ? " is-active" : "";
-        return `<a href="${item.href}" class="nav-link drawer-link${activeClass}">${escapeHtml(item.label)}</a>`;
+        return `<a href="${item.href}" data-nav-key="${escapeHtml(item.key)}" class="nav-link drawer-link${activeClass}">${escapeHtml(item.label)}</a>`;
       })
       .join("");
 
@@ -101,7 +101,7 @@
           <a href="lab.html#submit" class="btn btn-primary btn-sm" style="margin-left:0.5rem">Submit a Build</a>
         </nav>
 
-        <button type="button" id="mobile-menu-open" class="btn btn-outline btn-icon mobile-menu-btn" aria-label="Open menu">
+        <button type="button" id="mobile-menu-open" class="btn btn-outline btn-icon mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
@@ -109,13 +109,13 @@
       </div>
 
       <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
-      <aside id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation" aria-hidden="true">
+      <aside id="mobile-drawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile navigation" aria-hidden="true">
         <div class="drawer-head">
           <div class="brand-text">
             <span class="brand-title">${escapeHtml(siteConfig.shortName)}</span>
             <span class="brand-subtitle">${escapeHtml(siteConfig.collegeName)}</span>
           </div>
-          <button type="button" id="mobile-menu-close" class="btn btn-ghost btn-icon" aria-label="Close menu">
+          <button type="button" id="mobile-menu-close" class="btn btn-ghost btn-icon" aria-label="Close navigation menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -132,21 +132,45 @@
     const closeBtn = document.getElementById("mobile-menu-close");
     const backdrop = document.getElementById("drawer-backdrop");
     const drawer = document.getElementById("mobile-drawer");
+    let isOpen = false;
 
     function setDrawer(open) {
+      if (open === isOpen) return;
+      isOpen = open;
       backdrop.classList.toggle("is-open", open);
       drawer.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", open ? "false" : "true");
+      openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      document.body.style.overflow = open ? "hidden" : "";
+      if (open) {
+        closeBtn.focus();
+      } else {
+        openBtn.focus();
+      }
     }
 
     openBtn.addEventListener("click", () => setDrawer(true));
     closeBtn.addEventListener("click", () => setDrawer(false));
     backdrop.addEventListener("click", () => setDrawer(false));
     drawer.querySelectorAll(".drawer-link").forEach((link) => {
-      link.addEventListener("click", () => setDrawer(false));
+      link.addEventListener("click", () => {
+        isOpen = false;
+        backdrop.classList.remove("is-open");
+        drawer.classList.remove("is-open");
+        drawer.setAttribute("aria-hidden", "true");
+        openBtn.setAttribute("aria-expanded", "false");
+        document.body.style.overflow = "";
+      });
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") setDrawer(false);
+      if (e.key === "Escape" && isOpen) setDrawer(false);
+    });
+  }
+
+  function setActiveNavKey(activeKey) {
+    document.querySelectorAll("[data-nav-key]").forEach((link) => {
+      const match = link.getAttribute("data-nav-key") === activeKey;
+      link.classList.toggle("is-active", match);
     });
   }
 
@@ -189,7 +213,7 @@
                 .map(
                   (item) => `
                     <li class="mono" style="display:flex;align-items:center;gap:0.5rem;font-size:0.75rem">
-                      <span style="width:6px;height:6px;border-radius:999px;background:var(--accent-lab);flex-shrink:0"></span>
+                      <span style="width:6px;height:6px;border-radius:999px;background:var(--accent-lab);flex-shrink:0" aria-hidden="true"></span>
                       <span>${escapeHtml(item)}</span>
                     </li>
                   `
@@ -334,6 +358,7 @@
     statusBadgeHtml,
     renderProjectCardHtml,
     renderHeader,
+    setActiveNavKey,
     renderFooter,
     renderLabCapabilities,
     renderLabPipeline,
