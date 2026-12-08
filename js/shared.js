@@ -21,12 +21,14 @@
   function renderProjectCardHtml(project, index) {
     const builderLabel = project.team.length === 1 ? "builder" : "builders";
     const delayStyle =
-      typeof index === "number" ? ` style="animation-delay:${index * 40}ms"` : "";
+      typeof index === "number"
+        ? ` style="animation-delay:${index * 40}ms"`
+        : "";
 
     return `
-      <article class="project-card"${delayStyle}>
-        <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="project-card-link">
-          <div class="project-card-media">
+      <article class="editorial-card"${delayStyle}>
+        <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="editorial-card-link">
+          <div class="editorial-card-media">
             <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" loading="lazy" />
             <span class="reticle-tl" aria-hidden="true"></span>
             <span class="reticle-br" aria-hidden="true"></span>
@@ -35,19 +37,19 @@
             </div>
             <div class="card-badge-right">${statusBadgeHtml(project.status)}</div>
           </div>
-          <div class="project-card-body">
+          <div class="editorial-card-body">
             <div>
-              <div class="project-card-meta">
+              <div class="editorial-card-meta">
                 <span>${escapeHtml(project.primaryPlatform)}</span>
                 <span>${escapeHtml(project.year)}</span>
               </div>
-              <h3 class="project-card-title">${escapeHtml(project.title)}</h3>
-              <p class="project-card-tagline">${escapeHtml(project.tagline)}</p>
+              <h3 class="editorial-card-title">${escapeHtml(project.title)}</h3>
+              <p class="editorial-card-tagline">${escapeHtml(project.tagline)}</p>
             </div>
-            <div class="project-card-footer">
+            <div class="editorial-card-footer">
               <span>${project.team.length} ${builderLabel} · ${escapeHtml(project.semester)}</span>
               <span class="specs-link">
-                Specs
+                Case Study
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M7 17 17 7M7 7h10v10" />
                 </svg>
@@ -74,7 +76,7 @@
     const mobileLinks = siteConfig.navLinks
       .map((item) => {
         const activeClass = item.key === activeKey ? " is-active" : "";
-        return `<a href="${item.href}" class="nav-link${activeClass}">${escapeHtml(item.label)}</a>`;
+        return `<a href="${item.href}" class="nav-link drawer-link${activeClass}">${escapeHtml(item.label)}</a>`;
       })
       .join("");
 
@@ -121,7 +123,7 @@
         </div>
         <nav class="drawer-nav">
           ${mobileLinks}
-          <a href="lab.html#submit" class="btn btn-primary" style="margin-top:0.5rem">Submit a Build</a>
+          <a href="lab.html#submit" class="btn btn-primary drawer-link" style="margin-top:0.5rem">Submit a Build</a>
         </nav>
       </aside>
     `;
@@ -140,6 +142,9 @@
     openBtn.addEventListener("click", () => setDrawer(true));
     closeBtn.addEventListener("click", () => setDrawer(false));
     backdrop.addEventListener("click", () => setDrawer(false));
+    drawer.querySelectorAll(".drawer-link").forEach((link) => {
+      link.addEventListener("click", () => setDrawer(false));
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") setDrawer(false);
     });
@@ -153,15 +158,93 @@
     footer.innerHTML = `
       <div class="container footer-inner">
         <div>
-          <p class="brand-title" style="font-size:0.875rem">${escapeHtml(siteConfig.shortName)}</p>
+          <p class="brand-title">${escapeHtml(siteConfig.shortName)}</p>
           <p class="brand-subtitle">${escapeHtml(siteConfig.collegeName)} · ${escapeHtml(siteConfig.location)}</p>
         </div>
         <div class="footer-links">
           <span class="mono">${HARDWARE_PROJECTS.length} documented builds</span>
-          <a href="lab.html">Lab Equipment</a>
-          <a href="lab.html#submit" style="color:var(--accent-solder);font-weight:500">Submit Project</a>
+          <a href="index.html#selected">Selected Work</a>
+          <a href="index.html#capabilities">Capabilities</a>
+          <a href="lab.html#submit" style="color:var(--accent-lab);font-weight:500">Submit Project</a>
         </div>
       </div>
+    `;
+  }
+
+  function renderLabCapabilities(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const { siteConfig } = window.IEDC;
+
+    el.innerHTML = siteConfig.labCapabilities
+      .map(
+        (cap) => `
+          <div class="panel-card reveal" style="justify-content:space-between">
+            <div style="display:flex;flex-direction:column;gap:0.5rem">
+              <h3 style="font-size:1.125rem;font-weight:600">${escapeHtml(cap.title)}</h3>
+              <p style="font-size:0.875rem;line-height:1.6;color:var(--ink-secondary)">${escapeHtml(cap.description)}</p>
+            </div>
+            <ul style="margin:0;padding:0.75rem 0 0;list-style:none;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:0.4rem">
+              ${cap.equipment
+                .map(
+                  (item) => `
+                    <li class="mono" style="display:flex;align-items:center;gap:0.5rem;font-size:0.75rem">
+                      <span style="width:6px;height:6px;border-radius:999px;background:var(--accent-lab);flex-shrink:0"></span>
+                      <span>${escapeHtml(item)}</span>
+                    </li>
+                  `
+                )
+                .join("")}
+            </ul>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function renderLabPipeline(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    const STAGES = [
+      {
+        step: "01",
+        title: "Schematic & CAD",
+        detail: "KiCad layout, STEP enclosure, and BOM freeze",
+      },
+      {
+        step: "02",
+        title: "Bench Fabrication",
+        detail: "2-layer PCB mill/reflow & carbon-nylon prints",
+      },
+      {
+        step: "03",
+        title: "Scope & Load Verify",
+        detail: "Power rail ripple, bus decode & thermal check",
+      },
+      {
+        step: "04",
+        title: "Portfolio Publish",
+        detail: "Photos, BOM & firmware links documented",
+      },
+    ];
+
+    el.innerHTML = `
+      <svg aria-hidden="true" viewBox="0 0 800 24" preserveAspectRatio="none" class="pipeline-trace">
+        <line x1="0" y1="12" x2="800" y2="12" stroke="var(--hairline)" stroke-width="2" />
+        <line x1="0" y1="12" x2="800" y2="12" stroke="var(--accent-lab)" stroke-width="2" stroke-dasharray="16 24" class="trace-pulse-line" />
+      </svg>
+      ${STAGES.map(
+        (stage) => `
+          <div class="panel-card reveal" style="position:relative;z-index:1;padding:1rem;gap:0.5rem">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span class="mono" style="display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:var(--radius-md);border:1px solid rgba(14,90,76,0.25);background:var(--accent-lab-soft);color:var(--accent-lab);font-size:0.75rem;font-weight:600">${stage.step}</span>
+            </div>
+            <h4 style="font-size:0.9375rem;font-weight:600">${escapeHtml(stage.title)}</h4>
+            <p style="font-size:0.75rem;line-height:1.5;color:var(--ink-secondary)">${escapeHtml(stage.detail)}</p>
+          </div>
+        `
+      ).join("")}
     `;
   }
 
@@ -204,7 +287,9 @@
 
   function animateCounter(el, target) {
     if (!el) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     if (reduced) {
       el.textContent = String(target);
       return;
@@ -250,6 +335,8 @@
     renderProjectCardHtml,
     renderHeader,
     renderFooter,
+    renderLabCapabilities,
+    renderLabPipeline,
     mountBenchGrid,
     animateCounter,
     observeReveals,

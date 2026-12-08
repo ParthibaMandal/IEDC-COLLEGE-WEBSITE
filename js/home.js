@@ -3,6 +3,7 @@
     HARDWARE_DOMAINS,
     HARDWARE_PROJECTS,
     siteConfig,
+    getProjectBySlug,
     getFeaturedProject,
     getUniqueYears,
     getDomainCounts,
@@ -12,15 +13,17 @@
     renderProjectCardHtml,
     renderHeader,
     renderFooter,
+    renderLabCapabilities,
+    renderLabPipeline,
     mountBenchGrid,
     animateCounter,
+    observeReveals,
   } = window.IEDC;
 
-  renderHeader("archive");
+  renderHeader("selected");
   renderFooter();
   mountBenchGrid("hero-grid-backdrop");
 
-  const featured = getFeaturedProject();
   const years = getUniqueYears();
   const domainCounts = getDomainCounts();
   const yearsRange =
@@ -29,123 +32,170 @@
       : String(years[0]);
 
   const heroLocation = document.getElementById("hero-location");
-  const heroTagline = document.getElementById("hero-tagline");
-  const heroDesc = document.getElementById("hero-description");
+  const heroStatement = document.getElementById("hero-statement");
+  const heroSubhead = document.getElementById("hero-subhead");
   const statBuilds = document.getElementById("stat-builds");
   const statDomains = document.getElementById("stat-domains");
   const statCohorts = document.getElementById("stat-cohorts");
 
   if (heroLocation) heroLocation.textContent = siteConfig.location;
-  if (heroTagline) heroTagline.textContent = siteConfig.tagline;
-  if (heroDesc) heroDesc.textContent = siteConfig.description;
+  if (heroStatement) heroStatement.textContent = siteConfig.heroStatement;
+  if (heroSubhead) heroSubhead.textContent = siteConfig.heroSubhead;
   animateCounter(statBuilds, HARDWARE_PROJECTS.length);
   animateCounter(statDomains, HARDWARE_DOMAINS.length);
   if (statCohorts) statCohorts.textContent = yearsRange;
 
-  // Render Featured Bench Card
-  const benchFrame = document.getElementById("featured-bench-frame");
-  const pins = featured.calloutPins || [];
-  let activePinId = pins[0] ? pins[0].id : "";
+  // Render 2 Asymmetric Selected Flagship Spreads
+  const spreadsRoot = document.getElementById("selected-spreads");
+  const selectedProjects = (siteConfig.selectedSlugs || [])
+    .map((slug) => getProjectBySlug(slug))
+    .filter(Boolean);
 
-  function renderFeaturedBench() {
-    if (!benchFrame) return;
-    const activePin = pins.find((p) => p.id === activePinId) || pins[0];
+  if (selectedProjects.length === 0) {
+    selectedProjects.push(getFeaturedProject());
+  }
 
-    const pinButtons = pins
-      .map((pin, idx) => {
-        const isSelected = activePin && activePin.id === pin.id;
-        return `
-          <button
-            type="button"
-            class="callout-pin${isSelected ? " is-active" : ""}"
-            data-pin-id="${escapeHtml(pin.id)}"
-            style="left:${pin.xPercent}%;top:${pin.yPercent}%"
-            aria-label="Inspect ${escapeHtml(pin.label)}: ${escapeHtml(pin.spec)}"
-            aria-pressed="${isSelected ? "true" : "false"}"
-          >${idx + 1}</button>
-        `;
-      })
-      .join("");
+  const firstProject = selectedProjects[0];
+  const firstPins = (firstProject && firstProject.calloutPins) || [];
+  let activePinId = firstPins[0] ? firstPins[0].id : "";
 
-    const pinSelectorTabs = pins
-      .map((pin, idx) => {
-        const isSelected = activePin && activePin.id === pin.id;
-        return `
-          <button
-            type="button"
-            class="pin-tab${isSelected ? " is-active" : ""}"
-            data-pin-id="${escapeHtml(pin.id)}"
-            aria-label="Select subsystem ${idx + 1}: ${escapeHtml(pin.label)}"
-          >${idx + 1}</button>
-        `;
-      })
-      .join("");
+  function renderSelectedSpreads() {
+    if (!spreadsRoot) return;
 
-    const inspectorHtml = activePin
-      ? `
-        <div class="pin-inspector">
-          <div class="pin-spec-content" key="${escapeHtml(activePin.id)}">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem">
-              <span style="font-size:0.75rem;font-weight:600">${escapeHtml(activePin.label)}</span>
-              <span class="mono" style="font-size:0.75rem;color:var(--accent-solder)">${escapeHtml(activePin.spec)}</span>
+    spreadsRoot.innerHTML = selectedProjects
+      .map((project, idx) => {
+        const isFlipped = idx % 2 === 1;
+        const pins = project.calloutPins || [];
+        const hasPins = pins.length > 0;
+        const activePin =
+          hasPins && (pins.find((p) => p.id === activePinId) || pins[0]);
+
+        const pinButtons = hasPins
+          ? pins
+              .map((pin, pIdx) => {
+                const isSelected = activePin && activePin.id === pin.id;
+                return `
+                  <button
+                    type="button"
+                    class="callout-pin${isSelected ? " is-active" : ""}"
+                    data-pin-id="${escapeHtml(pin.id)}"
+                    style="left:${pin.xPercent}%;top:${pin.yPercent}%"
+                    aria-label="Inspect ${escapeHtml(pin.label)}: ${escapeHtml(pin.spec)}"
+                    aria-pressed="${isSelected ? "true" : "false"}"
+                  >${pIdx + 1}</button>
+                `;
+              })
+              .join("")
+          : "";
+
+        const pinTabs = hasPins
+          ? pins
+              .map((pin, pIdx) => {
+                const isSelected = activePin && activePin.id === pin.id;
+                return `
+                  <button
+                    type="button"
+                    class="pin-tab${isSelected ? " is-active" : ""}"
+                    data-pin-id="${escapeHtml(pin.id)}"
+                    aria-label="Select subsystem ${pIdx + 1}: ${escapeHtml(pin.label)}"
+                  >${pIdx + 1}</button>
+                `;
+              })
+              .join("")
+          : "";
+
+        const inspectorHtml = activePin
+          ? `
+            <div class="pin-inspector">
+              <div class="pin-spec-content">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem">
+                  <span style="font-size:0.75rem;font-weight:600">${escapeHtml(activePin.label)}</span>
+                  <span class="mono" style="font-size:0.75rem;color:var(--accent-lab)">${escapeHtml(activePin.spec)}</span>
+                </div>
+                <p style="font-size:0.75rem;color:var(--ink-secondary)">${escapeHtml(activePin.detail)}</p>
+              </div>
+              <div class="pin-tabs">${pinTabs}</div>
             </div>
-            <p style="font-size:0.75rem;color:var(--ink-muted)">${escapeHtml(activePin.detail)}</p>
-          </div>
-          <div class="pin-tabs">${pinSelectorTabs}</div>
-        </div>
-      `
-      : "";
+          `
+          : "";
 
-    benchFrame.innerHTML = `
-      <div class="bench-frame-bar">
-        <div class="bench-frame-label">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-solder)" stroke-width="2" aria-hidden="true">
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-          </svg>
-          <span>Featured Bench Build</span>
-          <span class="mono" style="color:var(--ink-muted)">${escapeHtml(featured.primaryPlatform)}</span>
-        </div>
-        ${statusBadgeHtml(featured.status)}
-      </div>
+        const specsHtml = project.keySpecs
+          .slice(0, 4)
+          .map(
+            (spec) => `
+              <div>
+                <dt>${escapeHtml(spec.label)}</dt>
+                <dd>${escapeHtml(spec.value)}</dd>
+              </div>
+            `
+          )
+          .join("");
 
-      <div class="bench-stage">
-        <img src="${escapeHtml(featured.coverImage)}" alt="${escapeHtml(featured.title)}" />
-        ${pinButtons}
-      </div>
+        return `
+          <article class="spread-row${isFlipped ? " spread-row--flipped" : ""} reveal">
+            <div class="spread-media">
+              <div class="spread-frame">
+                <div class="bench-frame-bar">
+                  <div class="bench-frame-label">
+                    <span class="mono" style="color:var(--ink-secondary)">0${idx + 1}</span>
+                    <span>${escapeHtml(project.domain)}</span>
+                    <span class="mono" style="color:var(--ink-secondary)">${escapeHtml(project.primaryPlatform)}</span>
+                  </div>
+                  ${statusBadgeHtml(project.status)}
+                </div>
+                <div class="bench-stage">
+                  <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}" />
+                  ${pinButtons}
+                </div>
+                ${inspectorHtml}
+              </div>
+            </div>
 
-      <div class="bench-frame-footer">
-        ${inspectorHtml}
-        <div class="bench-project-meta">
-          <div>
-            <h2 style="font-size:1.125rem;font-weight:600">${escapeHtml(featured.title)}</h2>
-            <p style="font-size:0.75rem;color:var(--ink-muted)">
-              ${escapeHtml(featured.team.map((m) => m.name).join(", "))} ·
-              <span class="mono">${escapeHtml(featured.year)}</span>
-            </p>
-          </div>
-          <a href="project.html?slug=${encodeURIComponent(featured.slug)}" class="btn btn-outline btn-sm">
-            Open Spec Sheet
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M7 17 17 7M7 7h10v10" />
-            </svg>
-          </a>
-        </div>
-      </div>
-    `;
+            <div class="spread-content">
+              <div class="spread-index">
+                <span>Featured Build 0${idx + 1}</span>
+                <span>·</span>
+                <span>${escapeHtml(project.year)} ${escapeHtml(project.semester)}</span>
+              </div>
 
-    benchFrame.querySelectorAll("[data-pin-id]").forEach((btn) => {
+              <h3 class="spread-title">${escapeHtml(project.title)}</h3>
+
+              <p class="spread-summary">${escapeHtml(project.tagline)}</p>
+
+              <dl class="spread-specs">${specsHtml}</dl>
+
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem">
+                <p style="font-size:0.8125rem;color:var(--ink-secondary)">
+                  Built by <strong style="font-weight:500;color:var(--ink-primary)">${escapeHtml(project.team.map((m) => m.name).join(", "))}</strong>
+                </p>
+                <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="btn btn-primary btn-sm">
+                  Read Case Study
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M7 17 17 7M7 7h10v10" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    spreadsRoot.querySelectorAll("[data-pin-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activePinId = btn.getAttribute("data-pin-id") || "";
-        renderFeaturedBench();
+        renderSelectedSpreads();
+        // Ensure revealed spreads stay visible after re-render
+        spreadsRoot
+          .querySelectorAll(".reveal")
+          .forEach((el) => el.classList.add("is-visible"));
       });
     });
   }
 
-  renderFeaturedBench();
+  renderSelectedSpreads();
 
-  // Filter State & Gallery
+  // Filter State & Complete Works Grid
   const DOMAIN_TABS = ["All", ...HARDWARE_DOMAINS];
   const STATUS_OPTIONS = ["All", "Award Winner", "Deployed", "Prototype"];
   const params = new URLSearchParams(window.location.search);
@@ -180,9 +230,7 @@
   if (yearSelect) {
     yearSelect.innerHTML =
       '<option value="All">All Years</option>' +
-      years
-        .map((y) => `<option value="${y}">${y} Cohort</option>`)
-        .join("");
+      years.map((y) => `<option value="${y}">${y} Cohort</option>`).join("");
     yearSelect.value = state.year === "All" ? "All" : String(state.year);
   }
 
@@ -200,8 +248,8 @@
 
     const qs = nextParams.toString();
     const target = qs
-      ? `${window.location.pathname}?${qs}#archive`
-      : `${window.location.pathname}#archive`;
+      ? `${window.location.pathname}?${qs}#works`
+      : `${window.location.pathname}#works`;
     try {
       window.history.replaceState(null, "", target);
     } catch {
@@ -333,8 +381,33 @@
   if (resetBtn) resetBtn.addEventListener("click", resetAll);
   if (emptyResetBtn) emptyResetBtn.addEventListener("click", resetAll);
 
+  // Capabilities, Pipeline & People Roster
+  renderLabCapabilities("home-capabilities-grid");
+  renderLabPipeline("home-pipeline-steps");
+
+  const peopleGrid = document.getElementById("people-roster-grid");
+  if (peopleGrid && Array.isArray(siteConfig.labPeople)) {
+    peopleGrid.innerHTML = siteConfig.labPeople
+      .map(
+        (person) => `
+          <div class="person-card reveal">
+            <div style="display:flex;flex-direction:column;gap:0.25rem">
+              <span class="mono" style="font-size:0.75rem;color:var(--accent-lab)">${escapeHtml(person.role)}</span>
+              <h3 style="font-size:1.0625rem;font-weight:600">${escapeHtml(person.name)}</h3>
+              <span style="font-size:0.75rem;color:var(--ink-secondary)">${escapeHtml(person.department)}</span>
+            </div>
+            <p style="font-size:0.8125rem;line-height:1.5;color:var(--ink-secondary);padding-top:0.75rem;border-top:1px solid var(--hairline)">
+              ${escapeHtml(person.focus)}
+            </p>
+          </div>
+        `
+      )
+      .join("");
+  }
+
   const ctaLocation = document.getElementById("cta-location");
   if (ctaLocation) ctaLocation.textContent = siteConfig.location;
 
   renderGallery();
+  observeReveals();
 })();

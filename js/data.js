@@ -10,15 +10,51 @@
 
   const siteConfig = {
     collegeName: "College of Engineering IEDC",
-    shortName: "IEDC Hardware Index",
+    shortName: "IEDC Hardware Lab",
+    heroStatement: "We design, solder, and field-test student hardware on campus.",
+    heroSubhead:
+      "A student-run hardware engineering studio inside the Innovation and Entrepreneurship Development Cell—turning circuit schematics, firmware, and machined parts into working prototypes.",
     tagline: "Student-built hardware from the campus makerspace.",
     description:
-      "An open engineering archive of student hardware prototypes, custom PCBs, robotics platforms, and embedded systems built at the Innovation and Entrepreneurship Development Cell.",
+      "An open engineering portfolio of student hardware prototypes, custom PCBs, robotics platforms, and embedded systems built at the Innovation and Entrepreneurship Development Cell.",
     location: "Block C, Ground Floor Makerspace",
     coordinatorEmail: "iedc-hardware@college.edu",
+    selectedSlugs: [
+      "autonomous-warehouse-rover",
+      "emg-bionic-prosthetic-hand",
+    ],
     navLinks: [
-      { href: "index.html", label: "Archive", key: "archive" },
-      { href: "lab.html", label: "Hardware Lab & Submit", key: "lab" },
+      { href: "index.html#selected", label: "Selected Work", key: "selected" },
+      { href: "index.html#works", label: "All Builds", key: "works" },
+      { href: "index.html#capabilities", label: "Capabilities", key: "capabilities" },
+      { href: "index.html#people", label: "People", key: "people" },
+      { href: "lab.html", label: "Lab & Submit", key: "lab" },
+    ],
+    labPeople: [
+      {
+        name: "Dr. Suresh Babu",
+        role: "Faculty Advisor",
+        department: "Electronics & Communication",
+        focus: "Embedded control & robotics architectures",
+      },
+      {
+        name: "Prof. Anjali Varghese",
+        role: "Faculty Co-Mentor",
+        department: "IoT & RF Systems",
+        focus: "Low-power telemetry & campus sensor networks",
+      },
+      {
+        name: "Arjun Menon",
+        role: "Student Hardware Lead",
+        department: "S8 ECE · Batch 2026",
+        focus: "4-layer KiCad layout & STM32 motor control",
+      },
+      {
+        name: "Sneha Pillai",
+        role: "Biomedical & Prototyping Lead",
+        department: "S6 BME · Batch 2026",
+        focus: "Analog EMG instrumentation & PA12 CAD",
+      },
     ],
     labCapabilities: [
       {

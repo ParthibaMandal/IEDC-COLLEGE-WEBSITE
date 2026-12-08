@@ -1,10 +1,10 @@
-# IEDC Hardware Index
+# IEDC Hardware Lab Portfolio
 
-A static **HTML, CSS, and Vanilla JavaScript** website showcasing hardware prototypes built by students of the college Innovation and Entrepreneurship Development Cell (IEDC). Zero build tools or frameworks required.
+A static **HTML, CSS, and Vanilla JavaScript** lab portfolio showcasing hardware prototypes built by students of the college Innovation and Entrepreneurship Development Cell (IEDC). Zero build tools or frameworks required.
 
 ## Structure
 
-- `index.html` — Main showcase with interactive Bench Hero callout pins and filterable project gallery (`?domain=`, `?year=`, `?status=`, `?q=`, `?sort=`).
+- `index.html` — Lab portfolio homepage with Studio Hero, 2 asymmetric Selected Builds spreads, filterable All Lab Works gallery (`?domain=`, `?year=`, `?status=`, `?q=`, `?sort=`), Lab Capabilities + workflow diagram, and Mentors & Lab Leads roster.
 - `project.html` — Hardware build spec sheet (`project.html?slug=...`) with image switcher, key specs, engineering notes, team credits, and filterable Bill of Materials (BOM) with one-click part copy.
 - `lab.html` — Campus hardware lab capabilities, animated PCB-trace signal flow diagram, and student submission guide.
 - `css/styles.css` — Industrial Hardware Lab design tokens, responsive layout, and reduced-motion-safe CSS animations.
