@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IEDC Hardware Index
 
-## Getting Started
+A static **HTML, CSS, and Vanilla JavaScript** website showcasing hardware prototypes built by students of the college Innovation and Entrepreneurship Development Cell (IEDC). Zero build tools or frameworks required.
 
-First, run the development server:
+## Structure
+
+- `index.html` — Main showcase with interactive Bench Hero callout pins and filterable project gallery (`?domain=`, `?year=`, `?status=`, `?q=`, `?sort=`).
+- `project.html` — Hardware build spec sheet (`project.html?slug=...`) with image switcher, key specs, engineering notes, team credits, and filterable Bill of Materials (BOM) with one-click part copy.
+- `lab.html` — Campus hardware lab capabilities, animated PCB-trace signal flow diagram, and student submission guide.
+- `css/styles.css` — Industrial Hardware Lab design tokens, responsive layout, and reduced-motion-safe CSS animations.
+- `js/data.js` — College configuration (`siteConfig`) and hardware project catalog (`HARDWARE_PROJECTS`).
+- `js/shared.js`, `js/home.js`, `js/project.js`, `js/lab.js` — Client rendering, filtering, and animations.
+- `images/projects/` — Local hardware prototype photography.
+
+## Running Locally
+
+You can open `index.html` directly in your browser, or serve the folder over a simple local HTTP server:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+python3 -m http.server 3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then visit `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Adding a Hardware Project
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Add your prototype photos into `images/projects/`.
+2. Append a new project entry inside `HARDWARE_PROJECTS` in `js/data.js`.
+3. Optionally validate all slugs and image paths with Node:
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+node scripts/validate-projects.mjs
+```
