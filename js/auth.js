@@ -23,6 +23,8 @@
       focus:
         "STM32 motor control, KiCad 4-layer power routing, and ROS2 bridge firmware.",
       clearanceLevel: "Senior Builder",
+      collegeIdNumber: "CED23EC014",
+      idVerificationStatus: "Verified",
       githubUrl: "https://github.com/iedc-college",
       joinedAt: "2024-08-19",
     },
@@ -37,6 +39,8 @@
       focus:
         "Synchronous MPPT converters, current-sense telemetry, and bench battery characterization.",
       clearanceLevel: "Bench Verified",
+      collegeIdNumber: "CED23EE009",
+      idVerificationStatus: "Verified",
       githubUrl: "https://github.com/iedc-college",
       joinedAt: "2024-09-04",
     },
@@ -237,7 +241,144 @@
     if (github) {
       payload.githubUrl = github;
     }
+
+    const cleanIdNumber = String(ov.collegeIdNumber || "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const cleanIdImage = String(ov.idCardImage || "").trim();
+    const hasIdEvidence =
+      cleanIdNumber.length >= 2 && isValidIdDataUrl(cleanIdImage);
+
+    if (hasIdEvidence) {
+      payload.collegeIdNumber = cleanIdNumber;
+      payload.idCardImage = cleanIdImage;
+      payload.idVerificationStatus = "Pending Review";
+      payload.idSubmittedAt = new Date().toISOString();
+    } else {
+      payload.idVerificationStatus = "Not Submitted";
+      if (cleanIdNumber) {
+        payload.collegeIdNumber = cleanIdNumber;
+      }
+    }
+
     return payload;
+  }
+
+  function isValidIdDataUrl(val) {
+    return (
+      typeof val === "string" &&
+      val.length >= 30 &&
+      val.length <= 290000 &&
+      /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)
+    );
+  }
+
+  function compressIdCardImage(file) {
+    return new Promise((resolve) => {
+      if (!file) {
+        resolve({ ok: false, error: "Select a college ID card image file." });
+        return;
+      }
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      if (file.type && !allowedTypes.includes(file.type)) {
+        resolve({
+          ok: false,
+          error: "Upload a JPG, PNG, or WebP photo of your college ID card.",
+        });
+        return;
+      }
+      if (file.size > 12 * 1024 * 1024) {
+        resolve({
+          ok: false,
+          error: "Image file is too large (maximum 12 MB before optimization).",
+        });
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          const attempts = [
+            { maxDim: 760, quality: 0.76 },
+            { maxDim: 640, quality: 0.62 },
+            { maxDim: 520, quality: 0.48 },
+            { maxDim: 420, quality: 0.38 },
+          ];
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            resolve({
+              ok: false,
+              error: "Unable to process image in this browser.",
+            });
+            return;
+          }
+
+          let chosenUrl = "";
+          let outW = img.naturalWidth || img.width;
+          let outH = img.naturalHeight || img.height;
+
+          for (const step of attempts) {
+            const scale = Math.min(
+              1,
+              step.maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+            );
+            outW = Math.max(1, Math.round((img.naturalWidth || 640) * scale));
+            outH = Math.max(1, Math.round((img.naturalHeight || 400) * scale));
+            canvas.width = outW;
+            canvas.height = outH;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(img, 0, 0, outW, outH);
+            const candidate = canvas.toDataURL("image/jpeg", step.quality);
+            if (isValidIdDataUrl(candidate)) {
+              chosenUrl = candidate;
+              if (candidate.length <= 220000) break;
+            }
+          }
+
+          URL.revokeObjectURL(objectUrl);
+
+          if (!chosenUrl) {
+            resolve({
+              ok: false,
+              error:
+                "Could not compress this ID card image small enough. Try cropping closer to the card.",
+            });
+            return;
+          }
+
+          const approxBytes = Math.round((chosenUrl.length * 3) / 4);
+          resolve({
+            ok: true,
+            dataUrl: chosenUrl,
+            width: outW,
+            height: outH,
+            byteSize: approxBytes,
+          });
+        } catch {
+          URL.revokeObjectURL(objectUrl);
+          resolve({
+            ok: false,
+            error: "Failed to read and optimize your ID card image.",
+          });
+        }
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve({
+          ok: false,
+          error: "Selected file could not be decoded as a valid image.",
+        });
+      };
+
+      img.src = objectUrl;
+    });
   }
 
   async function ensureMemberProfileDoc(fb, firebaseUser, overrides) {
@@ -664,6 +805,8 @@
           department: input.department,
           batchYear: input.batchYear,
           focus: input.focus,
+          collegeIdNumber: input.collegeIdNumber,
+          idCardImage: input.idCardImage,
         });
         cloudUser = profile;
         cloudSavedSlugs = Array.isArray(profile.savedSlugs)
@@ -691,6 +834,14 @@
       };
     }
 
+    const cleanIdNumber = String(input.collegeIdNumber || "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const cleanIdImage = String(input.idCardImage || "").trim();
+    const hasIdEvidence =
+      cleanIdNumber.length >= 2 && isValidIdDataUrl(cleanIdImage);
+
     const newMember = {
       id: "member-" + Date.now().toString(36),
       name: String(input.name || "").trim(),
@@ -703,6 +854,10 @@
         String(input.focus || "").trim() ||
         "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.",
       clearanceLevel: "Orientation Pending",
+      collegeIdNumber: cleanIdNumber,
+      idCardImage: hasIdEvidence ? cleanIdImage : "",
+      idVerificationStatus: hasIdEvidence ? "Pending Review" : "Not Submitted",
+      idSubmittedAt: hasIdEvidence ? new Date().toISOString() : "",
       joinedAt: new Date().toISOString().slice(0, 10),
     };
 
@@ -788,6 +943,80 @@
       return Object.assign({}, prev, {
         members: prev.members.map((m) =>
           m.id === prev.activeMemberId ? Object.assign({}, m, patch) : m
+        ),
+      });
+    });
+    return { ok: true };
+  }
+
+  async function submitIdVerification(input) {
+    const cleanIdNumber = String((input && input.collegeIdNumber) || "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const cleanIdImage = String((input && input.idCardImage) || "").trim();
+
+    if (cleanIdNumber.length < 2) {
+      return {
+        ok: false,
+        error: "Enter your College ID / Roll Number (at least 2 characters).",
+      };
+    }
+    if (!isValidIdDataUrl(cleanIdImage)) {
+      return {
+        ok: false,
+        error: "Upload a valid JPG, PNG, or WebP photo of your college ID card.",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const idFields = {
+      collegeIdNumber: cleanIdNumber,
+      idCardImage: cleanIdImage,
+      idVerificationStatus: "Pending Review",
+      idSubmittedAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (cloudConfigured) {
+      if (!fbServices || !cloudUser) {
+        return {
+          ok: false,
+          error: "Sign in first to submit your college ID card.",
+        };
+      }
+      if (cloudUser.idVerificationStatus === "Verified") {
+        return {
+          ok: false,
+          error: "Your college ID is already verified.",
+        };
+      }
+      const prevSnapshot = Object.assign({}, cloudUser);
+      cloudUser = Object.assign({}, cloudUser, idFields);
+      notify();
+
+      try {
+        const userRef = fbServices.doc(fbServices.db, "users", cloudUser.uid);
+        await fbServices.updateDoc(userRef, idFields);
+        return { ok: true };
+      } catch (err) {
+        cloudUser = prevSnapshot;
+        notify();
+        return {
+          ok: false,
+          error: formatFirebaseError(
+            err,
+            "Failed to upload college ID verification."
+          ),
+        };
+      }
+    }
+
+    commit((prev) => {
+      if (!prev.activeMemberId) return prev;
+      return Object.assign({}, prev, {
+        members: prev.members.map((m) =>
+          m.id === prev.activeMemberId ? Object.assign({}, m, idFields) : m
         ),
       });
     });
@@ -1065,6 +1294,8 @@
     signUp,
     signOut,
     updateProfile,
+    submitIdVerification,
+    compressIdCardImage,
     isSaved,
     toggleSavedBuild,
     addSubmittedBuild,

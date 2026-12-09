@@ -19,6 +19,10 @@ rules_version = '2';
 //   - savedSlugs: list (required, max 100 items) - bookmarked hardware build slugs
 //   - joinedAt: string (required, immutable, exactly 10 chars e.g. 'YYYY-MM-DD')
 //   - updatedAt: timestamp | string (optional, if string max 40 chars)
+//   - collegeIdNumber: string (optional, 0..40 chars; >= 2 chars when idVerificationStatus == 'Pending Review')
+//   - idCardImage: string (optional, "" or base64 data URL matching ^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$, max 300000 chars; >= 30 chars when idVerificationStatus == 'Pending Review')
+//   - idVerificationStatus: string (optional, one of 'Not Submitted', 'Pending Review', 'Verified', 'Rejected'; cannot be set to 'Verified' or overwritten once 'Verified' by client)
+//   - idSubmittedAt: timestamp | string (optional, if string max 40 chars)
 //
 // Collection: bookings
 // Document ID: {bookingId} (auto-generated or client ID)
@@ -93,6 +97,50 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    // Validate optional College ID card image (empty string or bounded base64 data URL)
+    function isValidIdCardImage(data) {
+      return !('idCardImage' in data) ||
+             (data.idCardImage is string &&
+              data.idCardImage.size() <= 300000 &&
+              (data.idCardImage == '' ||
+               data.idCardImage.matches('^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')));
+    }
+
+    // Ensure non-empty College ID number and data-URL card image are provided for review
+    function hasValidIdSubmissionEvidence(data) {
+      return 'collegeIdNumber' in data &&
+             data.collegeIdNumber is string &&
+             data.collegeIdNumber.size() >= 2 &&
+             'idCardImage' in data &&
+             data.idCardImage is string &&
+             data.idCardImage.size() >= 30;
+    }
+
+    // Validate ID verification state on initial profile creation (never 'Verified' or 'Rejected')
+    function isValidIdStateOnCreate(data) {
+      return !('idVerificationStatus' in data) ||
+             data.idVerificationStatus == 'Not Submitted' ||
+             (data.idVerificationStatus == 'Pending Review' &&
+              hasValidIdSubmissionEvidence(data));
+    }
+
+    // Validate ID verification status transitions on profile update
+    // Students can leave status unchanged, or submit/re-submit from Not Submitted/Rejected -> Pending Review.
+    // Students can NEVER set status to 'Verified' or modify an already 'Verified' status/evidence.
+    function isValidIdTransitionOnUpdate() {
+      let statusUnchanged = !('idVerificationStatus' in request.resource.data.diff(resource.data).affectedKeys());
+      let isSubmittingForReview = 'idVerificationStatus' in request.resource.data &&
+                                  request.resource.data.idVerificationStatus == 'Pending Review' &&
+                                  (!('idVerificationStatus' in resource.data) ||
+                                   resource.data.idVerificationStatus in ['Not Submitted', 'Rejected']) &&
+                                  hasValidIdSubmissionEvidence(request.resource.data);
+      let notVerifiedEvidenceTamper = !('idVerificationStatus' in resource.data &&
+                                        resource.data.idVerificationStatus == 'Verified') ||
+                                      areImmutableFieldsUnchanged(['collegeIdNumber', 'idCardImage', 'idSubmittedAt']);
+
+      return (statusUnchanged || isSubmittingForReview) && notVerifiedEvidenceTamper;
+    }
+
     // ===============================================================
     // Domain Validators (Invoked on both create and update)
     // ===============================================================
@@ -110,7 +158,11 @@ service cloud.firestore {
         'clearanceLevel',
         'savedSlugs',
         'joinedAt',
-        'updatedAt'
+        'updatedAt',
+        'collegeIdNumber',
+        'idCardImage',
+        'idVerificationStatus',
+        'idSubmittedAt'
       ];
       let requiredKeys = [
         'uid',
@@ -142,7 +194,13 @@ service cloud.firestore {
              isValidList(data.savedSlugs, 100) &&
              data.joinedAt is string &&
              data.joinedAt.size() == 10 &&
-             (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40));
+             (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40)) &&
+             isValidOptionalString(data, 'collegeIdNumber', 40) &&
+             isValidIdCardImage(data) &&
+             (!('idVerificationStatus' in data) ||
+              (data.idVerificationStatus is string &&
+               data.idVerificationStatus in ['Not Submitted', 'Pending Review', 'Verified', 'Rejected'])) &&
+             (!('idSubmittedAt' in data) || isValidTimestampOrString(data.idSubmittedAt, 40));
     }
 
     function isValidBooking(data) {
@@ -185,18 +243,20 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid);
 
-      // New members always start at 'Orientation Pending' clearance.
+      // New members always start at 'Orientation Pending' clearance and cannot self-verify ID.
       allow create: if isOwner(uid) &&
                        isValidUserProfile(request.resource.data, uid) &&
-                       request.resource.data.clearanceLevel == 'Orientation Pending';
+                       request.resource.data.clearanceLevel == 'Orientation Pending' &&
+                       isValidIdStateOnCreate(request.resource.data);
 
-      // Owners can update profile fields and savedSlugs, but cannot change
-      // uid, joinedAt, or self-escalate clearanceLevel.
+      // Owners can update profile fields, savedSlugs, and submit/re-submit ID cards,
+      // but cannot change uid, joinedAt, clearanceLevel, or self-approve idVerificationStatus.
       allow update: if isOwner(uid) &&
                        isValidUserProfile(request.resource.data, uid) &&
                        areImmutableFieldsUnchanged(['uid', 'clearanceLevel', 'joinedAt']) &&
                        request.resource.data.uid == resource.data.uid &&
-                       request.resource.data.clearanceLevel == resource.data.clearanceLevel;
+                       request.resource.data.clearanceLevel == resource.data.clearanceLevel &&
+                       isValidIdTransitionOnUpdate();
 
       allow delete: if isOwner(uid);
     }

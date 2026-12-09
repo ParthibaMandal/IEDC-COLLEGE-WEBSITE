@@ -18,7 +18,23 @@
   let formError = "";
   let resetNotice = "";
   let isSubmitting = false;
-  const draft = { name: "", email: "", department: "ECE", batchYear: "2027", focus: "" };
+  let isProcessingId = false;
+  let idUploadError = "";
+  const idCardState = {
+    dataUrl: "",
+    fileName: "",
+    width: 0,
+    height: 0,
+    byteSize: 0,
+  };
+  const draft = {
+    name: "",
+    email: "",
+    department: "ECE",
+    batchYear: "2027",
+    focus: "",
+    collegeIdNumber: "",
+  };
 
   function validateField(field, val) {
     const trimmed = String(val || "").trim();
@@ -41,7 +57,17 @@
       }
       return "";
     }
+    if (field === "collegeIdNumber" && isSignUp) {
+      if (!trimmed) return "College ID or Roll Number is required for verification.";
+      if (trimmed.length < 2) return "Enter at least 2 characters for your College ID number.";
+      if (trimmed.length > 40) return "College ID number must be 40 characters or fewer.";
+      return "";
+    }
     return "";
+  }
+
+  function formatKb(bytes) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 
   function render() {
@@ -133,13 +159,13 @@
                 <div class="space-y-1.5">
                   <label for="department" class="block text-sm font-medium text-foreground">Department <span aria-hidden="true" class="text-copper">*</span></label>
                   <select id="department" name="department" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
-                    ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}
+                    ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}" ${d === draft.department ? "selected" : ""}>${escapeHtml(d)}</option>`).join("")}
                   </select>
                 </div>
                 <div class="space-y-1.5">
                   <label for="batch-year" class="block text-sm font-medium text-foreground">Graduation Batch <span aria-hidden="true" class="text-copper">*</span></label>
                   <select id="batch-year" name="batchYear" class="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
-                    ${BATCH_YEARS.map((y) => `<option value="${y}" ${y === 2027 ? "selected" : ""}>Batch ${y}</option>`).join("")}
+                    ${BATCH_YEARS.map((y) => `<option value="${y}" ${String(y) === String(draft.batchYear) ? "selected" : ""}>Batch ${y}</option>`).join("")}
                   </select>
                 </div>
               </div>
@@ -224,7 +250,33 @@
                 <label for="hardware-focus" class="block text-sm font-medium text-foreground">
                   Primary Hardware Focus <span class="text-xs font-normal text-muted-foreground">(Optional)</span>
                 </label>
-                <input id="hardware-focus" name="focus" type="text" placeholder="e.g. STM32 motor control, KiCad 4-layer PCBs, FPGA DSP" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="hardware-focus" name="focus" type="text" value="${escapeHtml(draft.focus)}" placeholder="e.g. STM32 motor control, KiCad 4-layer PCBs, FPGA DSP" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              </div>
+
+              <div class="space-y-3 rounded-xl border border-border bg-background p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    ${ICONS.shieldCheck("size-4 shrink-0 text-lab")}
+                    <span class="font-heading text-sm font-semibold text-foreground">Student College ID Verification</span>
+                  </div>
+                  <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[10px] font-medium text-copper">Required</span>
+                </div>
+                <p class="text-xs leading-relaxed text-muted-foreground">
+                  Upload a clear photo of your valid college ID card so lab coordinators can verify campus enrollment before approving bench access.
+                </p>
+
+                <div class="space-y-1.5">
+                  <label for="college-id-number" class="block text-sm font-medium text-foreground">College ID / Roll Number <span aria-hidden="true" class="text-copper">*</span></label>
+                  <input id="college-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(draft.collegeIdNumber)}" placeholder="e.g. CED23EC042" class="id-number-input h-11 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                  <p id="err-college-id" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                </div>
+
+                <div class="space-y-1.5">
+                  <span class="block text-sm font-medium text-foreground">College ID Card Photo <span aria-hidden="true" class="text-copper">*</span></span>
+                  <input id="id-card-file" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+                  <div id="id-upload-region"></div>
+                  <p id="err-id-image" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                </div>
               </div>
             `
                 : ""
@@ -427,33 +479,172 @@
     const formEl = document.getElementById("auth-form");
     const emailEl = document.getElementById("email");
     const nameEl = document.getElementById("full-name");
+    const collegeIdEl = document.getElementById("college-id-number");
+    const idFileEl = document.getElementById("id-card-file");
+    const idUploadRegion = document.getElementById("id-upload-region");
     const liveStatus = document.getElementById("auth-live-status");
 
     function showFieldError(id, inputEl, msg) {
       const errEl = document.getElementById(id);
-      if (!errEl || !inputEl) return;
+      if (!errEl) return;
       if (msg) {
         errEl.innerHTML = `${ICONS.alertCircle("size-3.5 shrink-0")}<span>${escapeHtml(msg)}</span>`;
         errEl.classList.remove("hidden");
         errEl.classList.add("flex");
-        inputEl.classList.add("border-destructive");
+        if (inputEl) inputEl.classList.add("border-destructive");
       } else {
         errEl.classList.add("hidden");
         errEl.classList.remove("flex");
-        inputEl.classList.remove("border-destructive");
+        if (inputEl) inputEl.classList.remove("border-destructive");
       }
+    }
+
+    async function handleIdFileSelection(file) {
+      if (!file) return;
+      idUploadError = "";
+      isProcessingId = true;
+      renderIdUploadBox();
+
+      const res = await auth.compressIdCardImage(file);
+      isProcessingId = false;
+
+      if (!res.ok) {
+        idUploadError = res.error || "Unable to read ID card image.";
+        idCardState.dataUrl = "";
+        idCardState.fileName = "";
+        idCardState.width = 0;
+        idCardState.height = 0;
+        idCardState.byteSize = 0;
+        showFieldError("err-id-image", null, idUploadError);
+      } else {
+        idCardState.dataUrl = res.dataUrl;
+        idCardState.fileName = file.name || "college-id.jpg";
+        idCardState.width = res.width;
+        idCardState.height = res.height;
+        idCardState.byteSize = res.byteSize;
+        showFieldError("err-id-image", null, "");
+        if (liveStatus) {
+          liveStatus.textContent = "College ID card photo uploaded and optimized.";
+        }
+      }
+      renderIdUploadBox();
+    }
+
+    function renderIdUploadBox() {
+      if (!idUploadRegion) return;
+
+      if (isProcessingId) {
+        idUploadRegion.innerHTML = `
+          <div class="id-upload-loading flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-lab/40 bg-lab-soft/40 text-center text-xs text-lab">
+            <span class="font-medium">Optimizing ID card image for upload…</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (idCardState.dataUrl) {
+        idUploadRegion.innerHTML = `
+          <div class="overflow-hidden rounded-lg border border-lab/40 bg-card shadow-2xs">
+            <div class="flex items-center justify-center bg-muted p-3">
+              <img src="${escapeHtml(idCardState.dataUrl)}" alt="Uploaded college ID card preview" class="id-card-preview-img rounded-sm border border-border bg-white" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2.5 text-xs">
+              <div class="min-w-0">
+                <p class="truncate font-medium text-foreground">${escapeHtml(idCardState.fileName)}</p>
+                <p class="font-mono text-[11px] text-lab">${idCardState.width}×${idCardState.height}px · ${formatKb(idCardState.byteSize)} · Ready</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="id-card-file" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted">
+                  Replace
+                </label>
+                <button type="button" id="id-card-remove" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-background px-2.5 text-xs font-medium text-destructive hover:bg-muted">
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        const removeBtn = document.getElementById("id-card-remove");
+        if (removeBtn) {
+          removeBtn.addEventListener("click", () => {
+            idCardState.dataUrl = "";
+            idCardState.fileName = "";
+            idCardState.width = 0;
+            idCardState.height = 0;
+            idCardState.byteSize = 0;
+            if (idFileEl) idFileEl.value = "";
+            renderIdUploadBox();
+          });
+        }
+        return;
+      }
+
+      idUploadRegion.innerHTML = `
+        <label
+          id="id-dropzone"
+          for="id-card-file"
+          class="id-dropzone flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-card text-center transition-colors"
+        >
+          <span class="inline-flex size-9 items-center justify-center rounded-md bg-lab-soft text-lab">
+            ${ICONS.plusCircle("size-4")}
+          </span>
+          <div>
+            <p class="text-xs font-medium text-foreground">Tap to upload or drag &amp; drop your College ID card</p>
+            <p class="mt-0.5 text-[11px] text-muted-foreground">JPG, PNG, or WebP · Auto-compressed for fast verification</p>
+          </div>
+        </label>
+      `;
+
+      const dropzone = document.getElementById("id-dropzone");
+      if (dropzone) {
+        dropzone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+        dropzone.addEventListener("dragleave", () => {
+          dropzone.classList.remove("is-dragover");
+        });
+        dropzone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("is-dragover");
+          const dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (dropped) handleIdFileSelection(dropped);
+        });
+      }
+    }
+
+    if (idFileEl) {
+      idFileEl.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleIdFileSelection(file);
+      });
+    }
+
+    if (isSignUp && idUploadRegion) {
+      renderIdUploadBox();
     }
 
     if (formEl) {
       formEl.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || isProcessingId) return;
         formError = "";
         const nameErr = isSignUp ? validateField("name", nameEl && nameEl.value) : "";
+        const collegeIdErr = isSignUp
+          ? validateField("collegeIdNumber", collegeIdEl && collegeIdEl.value)
+          : "";
+        const idImageErr =
+          isSignUp && !idCardState.dataUrl
+            ? idUploadError || "Upload a clear photo of your college ID card."
+            : "";
         const emailErr = validateField("email", emailEl && emailEl.value);
         const pwErr = validateField("password", pwInput && pwInput.value);
 
-        if (isSignUp) showFieldError("err-name", nameEl, nameErr);
+        if (isSignUp) {
+          showFieldError("err-name", nameEl, nameErr);
+          showFieldError("err-college-id", collegeIdEl, collegeIdErr);
+          showFieldError("err-id-image", null, idImageErr);
+        }
         showFieldError("err-email", emailEl, emailErr);
         showFieldError("err-password", pwInput, pwErr);
 
@@ -472,6 +663,17 @@
           pwInput.focus();
           return;
         }
+        if (collegeIdErr && collegeIdEl) {
+          if (liveStatus) liveStatus.textContent = collegeIdErr;
+          collegeIdEl.focus();
+          return;
+        }
+        if (idImageErr) {
+          if (liveStatus) liveStatus.textContent = idImageErr;
+          const dz = document.getElementById("id-dropzone");
+          if (dz) dz.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
 
         const fd = new FormData(formEl);
         draft.name = String(fd.get("fullName") || "");
@@ -479,6 +681,7 @@
         draft.department = String(fd.get("department") || "ECE");
         draft.batchYear = String(fd.get("batchYear") || "2027");
         draft.focus = String(fd.get("focus") || "");
+        draft.collegeIdNumber = String(fd.get("collegeIdNumber") || "");
         const submitPayload = isSignUp
           ? {
               name: fd.get("fullName"),
@@ -487,6 +690,8 @@
               department: fd.get("department"),
               batchYear: Number(fd.get("batchYear")),
               focus: fd.get("focus"),
+              collegeIdNumber: fd.get("collegeIdNumber"),
+              idCardImage: idCardState.dataUrl,
             }
           : { email: fd.get("email"), password: fd.get("password") };
 

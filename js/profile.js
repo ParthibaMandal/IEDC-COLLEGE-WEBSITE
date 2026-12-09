@@ -26,6 +26,44 @@
   const reqTab = params.get("tab");
   let activeTab = VALID_TABS.includes(reqTab) ? reqTab : "overview";
   let settingsMsg = "";
+  let showIdPreview = false;
+  let idFormError = "";
+  let idFormSuccess = "";
+  let idSubmitting = false;
+  let pendingIdUpload = {
+    dataUrl: "",
+    fileName: "",
+    byteSize: 0,
+  };
+
+  function getIdStatusMeta(status) {
+    if (status === "Verified") {
+      return {
+        label: "ID Verified",
+        cls: "bg-lab-soft text-lab",
+        note: "Your campus enrollment has been verified by lab coordinators.",
+      };
+    }
+    if (status === "Pending Review") {
+      return {
+        label: "ID Pending Review",
+        cls: "bg-copper-soft text-copper",
+        note: "Your uploaded college ID card is queued for coordinator review.",
+      };
+    }
+    if (status === "Rejected") {
+      return {
+        label: "ID Resubmission Needed",
+        cls: "border border-destructive/40 bg-destructive/5 text-destructive",
+        note: "Your previous ID upload could not be verified. Upload a clearer photo below.",
+      };
+    }
+    return {
+      label: "ID Not Submitted",
+      cls: "border border-border bg-secondary text-muted-foreground",
+      note: "Upload your college ID card to complete student verification.",
+    };
+  }
 
   function getInitials(name) {
     return String(name || "")
@@ -137,8 +175,86 @@
     let panelHtml = "";
 
     if (activeTab === "overview") {
+      const idStatus = user.idVerificationStatus || "Not Submitted";
+      const idMeta = getIdStatusMeta(idStatus);
+      const canSubmitId =
+        idStatus === "Not Submitted" || idStatus === "Rejected";
+
       panelHtml = `
         <div class="grid gap-6 lg:grid-cols-12">
+          <section class="id-profile-panel rounded-2xl border border-border/90 bg-card p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="flex items-center gap-2 font-heading text-base font-semibold">
+                    ${ICONS.shieldCheck("size-4 text-lab")}
+                    <span>College ID Verification</span>
+                  </h2>
+                  <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${idMeta.cls}">${escapeHtml(idMeta.label)}</span>
+                </div>
+                <p class="mt-1 text-xs text-muted-foreground">${escapeHtml(idMeta.note)}</p>
+                ${
+                  user.collegeIdNumber
+                    ? `<p class="mt-1.5 font-mono text-xs text-foreground">ID / Roll No: <strong>${escapeHtml(user.collegeIdNumber)}</strong></p>`
+                    : ""
+                }
+              </div>
+              ${
+                user.idCardImage
+                  ? `<button type="button" id="toggle-id-preview-btn" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">${showIdPreview ? ICONS.eyeOff("size-3.5") : ICONS.eye("size-3.5")}<span>${showIdPreview ? "Hide ID Card" : "View Uploaded ID"}</span></button>`
+                  : ""
+              }
+            </div>
+
+            ${
+              idFormSuccess
+                ? `<div role="status" class="mt-4 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(idFormSuccess)}</span></div>`
+                : ""
+            }
+            ${
+              idFormError
+                ? `<div role="alert" class="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs font-medium text-destructive">${ICONS.alertCircle("size-4 shrink-0")}<span>${escapeHtml(idFormError)}</span></div>`
+                : ""
+            }
+
+            ${
+              user.idCardImage && showIdPreview
+                ? `
+              <div class="mt-4 overflow-hidden rounded-lg border border-border bg-muted p-3">
+                <img src="${escapeHtml(user.idCardImage)}" alt="Submitted college ID card" class="id-card-preview-img rounded-sm border border-border bg-white" />
+              </div>
+            `
+                : ""
+            }
+
+            ${
+              canSubmitId
+                ? `
+              <form id="profile-id-form" class="id-resubmit-grid mt-4 border-t border-border/70 pt-3">
+                <div class="space-y-1">
+                  <label for="profile-id-number" class="block text-xs font-medium text-foreground">College ID / Roll Number</label>
+                  <input id="profile-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(user.collegeIdNumber || "")}" placeholder="e.g. CED23EC042" class="id-number-input h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                </div>
+                <div class="space-y-1">
+                  <label for="profile-id-file" class="block text-xs font-medium text-foreground">College ID Card Photo (JPG/PNG/WebP)</label>
+                  <input id="profile-id-file" type="file" accept="image/jpeg,image/png,image/webp" class="h-10 w-full cursor-pointer rounded-lg border border-input bg-background px-2.5 py-2 text-xs text-muted-foreground" />
+                </div>
+                <div>
+                  <button type="submit" ${idSubmitting ? "disabled" : ""} class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+                    ${idSubmitting ? "Uploading…" : "Submit for Review"}
+                  </button>
+                </div>
+                ${
+                  pendingIdUpload.dataUrl
+                    ? `<p class="id-resubmit-note font-mono text-[11px] text-lab">Optimized ${escapeHtml(pendingIdUpload.fileName)} (${Math.max(1, Math.round(pendingIdUpload.byteSize / 1024))} KB) — click Submit for Review.</p>`
+                    : ""
+                }
+              </form>
+            `
+                : ""
+            }
+          </section>
+
           <section class="rounded-2xl border border-border/90 bg-card p-6 lg:col-span-6">
             <div class="mb-4 flex items-center justify-between gap-3">
               <h2 class="flex items-center gap-2 font-heading text-base font-semibold">
@@ -367,6 +483,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <h1 class="font-heading text-2xl font-bold text-foreground sm:text-3xl">${escapeHtml(user.name)}</h1>
                 <span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.clearanceLevel)}</span>
+                <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${getIdStatusMeta(user.idVerificationStatus || "Not Submitted").cls}">${escapeHtml(getIdStatusMeta(user.idVerificationStatus || "Not Submitted").label)}</span>
               </div>
               <p class="mt-1 font-mono text-xs text-muted-foreground">${escapeHtml(user.role)} · ${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear).slice(-2))} · ${escapeHtml(user.email)}</p>
               <p class="mt-2 max-w-2xl text-sm text-muted-foreground">${escapeHtml(user.focus)}</p>
@@ -480,6 +597,75 @@
     if (activeTab === "bookings") {
       initBenchBookingForm("profile-booking-mount", {
         onSuccess: () => render(),
+      });
+    }
+
+    const toggleIdBtn = document.getElementById("toggle-id-preview-btn");
+    if (toggleIdBtn) {
+      toggleIdBtn.addEventListener("click", () => {
+        showIdPreview = !showIdPreview;
+        render();
+      });
+    }
+
+    const profileIdFileEl = document.getElementById("profile-id-file");
+    if (profileIdFileEl) {
+      profileIdFileEl.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        idFormError = "";
+        idFormSuccess = "";
+        const res = await auth.compressIdCardImage(file);
+        if (!res.ok) {
+          idFormError = res.error || "Invalid ID card image.";
+          pendingIdUpload = { dataUrl: "", fileName: "", byteSize: 0 };
+        } else {
+          pendingIdUpload = {
+            dataUrl: res.dataUrl,
+            fileName: file.name || "college-id.jpg",
+            byteSize: res.byteSize,
+          };
+        }
+        render();
+      });
+    }
+
+    const profileIdForm = document.getElementById("profile-id-form");
+    if (profileIdForm) {
+      profileIdForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (idSubmitting) return;
+        const numInput = document.getElementById("profile-id-number");
+        const idNum = String(numInput ? numInput.value : "").trim();
+        idFormError = "";
+        idFormSuccess = "";
+
+        if (idNum.length < 2) {
+          idFormError = "Enter your College ID / Roll Number.";
+          render();
+          return;
+        }
+        if (!pendingIdUpload.dataUrl) {
+          idFormError = "Choose your College ID card photo before submitting.";
+          render();
+          return;
+        }
+
+        idSubmitting = true;
+        render();
+        const res = await auth.submitIdVerification({
+          collegeIdNumber: idNum,
+          idCardImage: pendingIdUpload.dataUrl,
+        });
+        idSubmitting = false;
+
+        if (!res.ok) {
+          idFormError = res.error || "Unable to submit College ID.";
+        } else {
+          pendingIdUpload = { dataUrl: "", fileName: "", byteSize: 0 };
+          idFormSuccess = "College ID submitted for coordinator review.";
+        }
+        render();
       });
     }
 
