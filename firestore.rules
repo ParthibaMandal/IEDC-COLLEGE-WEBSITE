@@ -1,0 +1,225 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — IEDC Hardware Lab Web App
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (must match authenticated request.auth.uid)
+// Fields:
+//   - uid: string (required, immutable, must equal document {uid} and request.auth.uid)
+//   - name: string (required, 1..100 chars)
+//   - email: string (required, 3..160 chars)
+//   - department: string (required, 1..60 chars)
+//   - batchYear: int (required, 2020..2040)
+//   - role: string (required, 1..80 chars)
+//   - focus: string (optional, 0..400 chars)
+//   - githubUrl: string (optional, 0..200 chars)
+//   - clearanceLevel: string (required, must be 'Orientation Pending' on create; immutable on update)
+//   - savedSlugs: list (required, max 100 items) - bookmarked hardware build slugs
+//   - joinedAt: string (required, immutable, exactly 10 chars e.g. 'YYYY-MM-DD')
+//   - updatedAt: timestamp | string (optional, if string max 40 chars)
+//
+// Collection: bookings
+// Document ID: {bookingId} (auto-generated or client ID)
+// Fields:
+//   - memberId: string (required, must equal request.auth.uid)
+//   - memberName: string (required, 1..100 chars)
+//   - memberEmail: string (required, 3..160 chars)
+//   - equipmentGroup: string (required, 1..80 chars)
+//   - toolName: string (required, 1..100 chars)
+//   - date: string (required, exactly 10 chars e.g. 'YYYY-MM-DD')
+//   - slot: string (required, 1..40 chars)
+//   - projectNote: string (required, 1..500 chars)
+//   - status: string (required, must equal 'Confirmed' on create)
+//   - createdAt: timestamp | string (required, if string max 40 chars)
+//   Note: Bookings are immutable once created; users cancel by deleting.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request has a verified Firebase Auth identity
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only keys in the allowed schema
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required keys are present in the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate a required string field's type and length bounds
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    // Validate an optional string field (absent, or string within max length)
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate a list field and enforce maximum item count
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate timestamp or bounded ISO date/time string
+    function isValidTimestampOrString(val, maxStrLen) {
+      return val is timestamp ||
+             (val is string && val.size() <= maxStrLen);
+    }
+
+    // Ensure specified immutable fields are untouched during an update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked on both create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data, uid) {
+      let allowedKeys = [
+        'uid',
+        'name',
+        'email',
+        'department',
+        'batchYear',
+        'role',
+        'focus',
+        'githubUrl',
+        'clearanceLevel',
+        'savedSlugs',
+        'joinedAt',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'uid',
+        'name',
+        'email',
+        'department',
+        'batchYear',
+        'role',
+        'clearanceLevel',
+        'savedSlugs',
+        'joinedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(requiredKeys) &&
+             data.uid is string &&
+             data.uid == uid &&
+             data.uid == request.auth.uid &&
+             validStringLength(data, 'name', 1, 100) &&
+             validStringLength(data, 'email', 3, 160) &&
+             validStringLength(data, 'department', 1, 60) &&
+             data.batchYear is int &&
+             data.batchYear >= 2020 &&
+             data.batchYear <= 2040 &&
+             validStringLength(data, 'role', 1, 80) &&
+             isValidOptionalString(data, 'focus', 400) &&
+             isValidOptionalString(data, 'githubUrl', 200) &&
+             validStringLength(data, 'clearanceLevel', 1, 60) &&
+             isValidList(data.savedSlugs, 100) &&
+             data.joinedAt is string &&
+             data.joinedAt.size() == 10 &&
+             (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40));
+    }
+
+    function isValidBooking(data) {
+      let bookingKeys = [
+        'memberId',
+        'memberName',
+        'memberEmail',
+        'equipmentGroup',
+        'toolName',
+        'date',
+        'slot',
+        'projectNote',
+        'status',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(bookingKeys) &&
+             hasRequiredFields(bookingKeys) &&
+             data.memberId is string &&
+             data.memberId == request.auth.uid &&
+             validStringLength(data, 'memberName', 1, 100) &&
+             validStringLength(data, 'memberEmail', 3, 160) &&
+             validStringLength(data, 'equipmentGroup', 1, 80) &&
+             validStringLength(data, 'toolName', 1, 100) &&
+             data.date is string &&
+             data.date.size() == 10 &&
+             validStringLength(data, 'slot', 1, 40) &&
+             validStringLength(data, 'projectNote', 1, 500) &&
+             data.status is string &&
+             data.status == 'Confirmed' &&
+             isValidTimestampOrString(data.createdAt, 40);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Student member profiles + bookmarked hardware build slugs.
+    // Strictly owner-only: no cross-user reads or collection listing.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      // New members always start at 'Orientation Pending' clearance.
+      allow create: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data, uid) &&
+                       request.resource.data.clearanceLevel == 'Orientation Pending';
+
+      // Owners can update profile fields and savedSlugs, but cannot change
+      // uid, joinedAt, or self-escalate clearanceLevel.
+      allow update: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data, uid) &&
+                       areImmutableFieldsUnchanged(['uid', 'clearanceLevel', 'joinedAt']) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.clearanceLevel == resource.data.clearanceLevel;
+
+      allow delete: if isOwner(uid);
+    }
+
+    // Lab equipment bench reservations.
+    // Authenticated members can read/list and delete only their own bookings.
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated() &&
+                     resource.data.memberId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isValidBooking(request.resource.data);
+
+      // Bookings are immutable; members cancel and re-create instead of editing.
+      allow update: if false;
+
+      allow delete: if isAuthenticated() &&
+                       resource.data.memberId == request.auth.uid;
+    }
+
+    // Default deny-all fallback for any unspecified collections or subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

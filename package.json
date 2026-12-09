@@ -7,7 +7,7 @@
     "watch:css": "tailwindcss -i styles/input.css -o css/styles.css --watch",
     "dev": "python3 -m http.server 3000",
     "validate": "node scripts/validate-projects.mjs",
-    "check:js": "node --check js/data.js && node --check js/auth.js && node --check js/shared.js && node --check js/home.js && node --check js/project.js && node --check js/lab.js && node --check js/auth-page.js && node --check js/profile.js",
+    "check:js": "node --check js/data.js && node --check js/firebase-config.js && node --check js/auth.js && node --check js/shared.js && node --check js/home.js && node --check js/project.js && node --check js/lab.js && node --check js/auth-page.js && node --check js/profile.js",
     "build": "npm run build:css && npm run validate && npm run check:js"
   },
   "engines": {

@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = "iedc_lab_workbench_v2";
+  const FIREBASE_SDK_VERSION = "13.4.0";
 
   const DOMAIN_COVER_IMAGES = {
     Robotics: "images/projects/autonomous-warehouse-rover.jpg",
@@ -68,6 +69,10 @@
     },
   ];
 
+  const cloudConfigured = Boolean(
+    window.IEDC_IS_FIREBASE_CONFIGURED && window.IEDC_FIREBASE_CONFIG
+  );
+
   function createDefaultState() {
     return {
       activeMemberId: null,
@@ -92,7 +97,7 @@
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return {
-        activeMemberId: parsed.activeMemberId ?? null,
+        activeMemberId: cloudConfigured ? null : parsed.activeMemberId ?? null,
         members:
           Array.isArray(parsed.members) && parsed.members.length > 0
             ? parsed.members
@@ -104,9 +109,11 @@
         submittedBuilds: Array.isArray(parsed.submittedBuilds)
           ? parsed.submittedBuilds
           : [],
-        bookings: Array.isArray(parsed.bookings)
-          ? parsed.bookings
-          : fallback.bookings,
+        bookings: cloudConfigured
+          ? []
+          : Array.isArray(parsed.bookings)
+            ? parsed.bookings
+            : fallback.bookings,
       };
     } catch {
       return fallback;
@@ -116,13 +123,17 @@
   let state = loadState();
   const listeners = new Set();
 
-  function commit(updater) {
-    state = updater(state);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota / private-mode storage errors
-    }
+  // Cloud Firestore + Firebase Auth live state
+  let fbReady = !cloudConfigured;
+  let fbServices = null;
+  let cloudUser = null;
+  let cloudSavedSlugs = [];
+  let cloudBookings = [];
+  let unsubUserDoc = null;
+  let unsubBookings = null;
+  let cloudInitError = "";
+
+  function notify() {
     listeners.forEach((fn) => {
       try {
         fn();
@@ -130,6 +141,284 @@
         // Ignore subscriber error
       }
     });
+  }
+
+  function commit(updater) {
+    state = updater(state);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota / private-mode storage errors
+    }
+    notify();
+  }
+
+  function clampInt(val, min, max, fallback) {
+    const num = parseInt(val, 10);
+    if (Number.isNaN(num)) return fallback;
+    return Math.min(max, Math.max(min, num));
+  }
+
+  function formatFirebaseError(err, fallbackMsg) {
+    const code = (err && err.code) || "";
+    const map = {
+      "auth/invalid-credential":
+        "Incorrect email or password for this lab account.",
+      "auth/user-not-found":
+        "No lab member account matches that email address.",
+      "auth/wrong-password": "Incorrect password for this lab account.",
+      "auth/email-already-in-use":
+        "An account with this email is already registered. Try signing in instead.",
+      "auth/weak-password": "Password must be at least 6 characters long.",
+      "auth/invalid-email": "Enter a valid college email address.",
+      "auth/popup-closed-by-user": "Sign-in popup was closed before finishing.",
+      "auth/unauthorized-domain":
+        "Add this domain to Firebase Console -> Authentication -> Authorized domains.",
+      "auth/operation-not-allowed":
+        "Enable this sign-in provider in Firebase Console -> Authentication -> Sign-in method.",
+      "auth/configuration-not-found":
+        "Firebase Authentication is not initialized yet. Open Firebase Console -> Authentication -> Get started and enable Email/Password.",
+      "permission-denied":
+        "Permission denied by Firestore Security Rules. Verify you are signed in.",
+    };
+    return map[code] || (err && err.message) || fallbackMsg || "Request failed.";
+  }
+
+  function clearCloudListeners() {
+    if (unsubUserDoc) {
+      unsubUserDoc();
+      unsubUserDoc = null;
+    }
+    if (unsubBookings) {
+      unsubBookings();
+      unsubBookings = null;
+    }
+  }
+
+  function buildMemberDocPayload(firebaseUser, overrides) {
+    const ov = overrides || {};
+    const guestSlugs = Array.isArray(state.guestSavedSlugs)
+      ? state.guestSavedSlugs
+      : [];
+    const baseName =
+      String(ov.name || firebaseUser.displayName || "").trim() ||
+      String(firebaseUser.email || "Student Builder").split("@")[0];
+    const email = String(
+      ov.email || firebaseUser.email || "member@college.edu"
+    )
+      .trim()
+      .toLowerCase()
+      .slice(0, 160);
+
+    const payload = {
+      uid: firebaseUser.uid,
+      name: baseName.slice(0, 100),
+      email: email.length >= 3 ? email : "member@college.edu",
+      department: String(ov.department || "ECE").trim().slice(0, 60) || "ECE",
+      batchYear: clampInt(ov.batchYear, 2020, 2040, 2027),
+      role:
+        String(ov.role || "Student Builder").trim().slice(0, 80) ||
+        "Student Builder",
+      focus: String(
+        ov.focus ||
+          "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab."
+      )
+        .trim()
+        .slice(0, 400),
+      clearanceLevel: "Orientation Pending",
+      savedSlugs: Array.from(
+        new Set([...(ov.savedSlugs || []), ...guestSlugs])
+      ).slice(0, 100),
+      joinedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const github = String(ov.githubUrl || "").trim().slice(0, 200);
+    if (github) {
+      payload.githubUrl = github;
+    }
+    return payload;
+  }
+
+  async function ensureMemberProfileDoc(fb, firebaseUser, overrides) {
+    const userRef = fb.doc(fb.db, "users", firebaseUser.uid);
+    const snap = await fb.getDoc(userRef);
+
+    if (!snap.exists()) {
+      const payload = buildMemberDocPayload(firebaseUser, overrides);
+      await fb.setDoc(userRef, payload);
+      if (state.guestSavedSlugs.length > 0) {
+        commit((prev) => Object.assign({}, prev, { guestSavedSlugs: [] }));
+      }
+      return Object.assign({ id: firebaseUser.uid }, payload);
+    }
+
+    const data = snap.data();
+    const guestSlugs = state.guestSavedSlugs || [];
+    if (guestSlugs.length > 0) {
+      const merged = Array.from(
+        new Set([...(data.savedSlugs || []), ...guestSlugs])
+      ).slice(0, 100);
+      await fb.updateDoc(userRef, {
+        savedSlugs: merged,
+        updatedAt: new Date().toISOString(),
+      });
+      commit((prev) => Object.assign({}, prev, { guestSavedSlugs: [] }));
+      data.savedSlugs = merged;
+    }
+
+    return Object.assign({ id: firebaseUser.uid }, data);
+  }
+
+  function attachFirestoreSubscriptions(fb, firebaseUser) {
+    clearCloudListeners();
+
+    const userRef = fb.doc(fb.db, "users", firebaseUser.uid);
+    unsubUserDoc = fb.onSnapshot(
+      userRef,
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        cloudUser = Object.assign({ id: firebaseUser.uid }, data);
+        cloudSavedSlugs = Array.isArray(data.savedSlugs) ? data.savedSlugs : [];
+        notify();
+      },
+      (err) => {
+        cloudInitError = formatFirebaseError(err, "Unable to sync user profile.");
+      }
+    );
+
+    const bookingsQuery = fb.query(
+      fb.collection(fb.db, "bookings"),
+      fb.where("memberId", "==", firebaseUser.uid)
+    );
+    unsubBookings = fb.onSnapshot(
+      bookingsQuery,
+      (snapshot) => {
+        const rows = [];
+        snapshot.forEach((docSnap) => {
+          rows.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+        });
+        rows.sort((a, b) =>
+          String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+        );
+        cloudBookings = rows;
+        notify();
+      },
+      (err) => {
+        cloudInitError = formatFirebaseError(
+          err,
+          "Unable to sync bench reservations."
+        );
+      }
+    );
+  }
+
+  let readyResolve;
+  const readyPromise = new Promise((resolve) => {
+    readyResolve = resolve;
+  });
+
+  if (!cloudConfigured) {
+    readyResolve(true);
+  } else {
+    (async function initFirebase() {
+      try {
+        const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import(`${base}/firebase-app.js`),
+          import(`${base}/firebase-auth.js`),
+          import(`${base}/firebase-firestore.js`),
+        ]);
+
+        const app = appMod.initializeApp(window.IEDC_FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        const db = fsMod.getFirestore(app);
+
+        if (window.IEDC_FIREBASE_CONFIG.measurementId) {
+          import(`${base}/firebase-analytics.js`)
+            .then((analyticsMod) =>
+              typeof analyticsMod.isSupported === "function"
+                ? analyticsMod.isSupported().then((ok) => {
+                    if (ok) analyticsMod.getAnalytics(app);
+                  })
+                : analyticsMod.getAnalytics(app)
+            )
+            .catch(() => {
+              // Ignore analytics blocks (e.g. ad blockers / restricted origins)
+            });
+        }
+
+        fbServices = {
+          app,
+          auth,
+          db,
+          onAuthStateChanged: authMod.onAuthStateChanged,
+          signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+          createUserWithEmailAndPassword:
+            authMod.createUserWithEmailAndPassword,
+          signOut: authMod.signOut,
+          sendPasswordResetEmail: authMod.sendPasswordResetEmail,
+          GoogleAuthProvider: authMod.GoogleAuthProvider,
+          signInWithPopup: authMod.signInWithPopup,
+          updateAuthProfile: authMod.updateProfile,
+          doc: fsMod.doc,
+          getDoc: fsMod.getDoc,
+          setDoc: fsMod.setDoc,
+          updateDoc: fsMod.updateDoc,
+          arrayUnion: fsMod.arrayUnion,
+          arrayRemove: fsMod.arrayRemove,
+          collection: fsMod.collection,
+          addDoc: fsMod.addDoc,
+          deleteDoc: fsMod.deleteDoc,
+          query: fsMod.query,
+          where: fsMod.where,
+          onSnapshot: fsMod.onSnapshot,
+        };
+
+        authMod.onAuthStateChanged(auth, async (firebaseUser) => {
+          if (!firebaseUser) {
+            clearCloudListeners();
+            cloudUser = null;
+            cloudSavedSlugs = [];
+            cloudBookings = [];
+            fbReady = true;
+            readyResolve(true);
+            notify();
+            return;
+          }
+
+          try {
+            const profile = await ensureMemberProfileDoc(
+              fbServices,
+              firebaseUser
+            );
+            cloudUser = profile;
+            cloudSavedSlugs = Array.isArray(profile.savedSlugs)
+              ? profile.savedSlugs
+              : [];
+            attachFirestoreSubscriptions(fbServices, firebaseUser);
+          } catch (err) {
+            cloudInitError = formatFirebaseError(
+              err,
+              "Signed in, but failed to load member profile from Firestore."
+            );
+          } finally {
+            fbReady = true;
+            readyResolve(true);
+            notify();
+          }
+        });
+      } catch (err) {
+        cloudInitError = formatFirebaseError(
+          err,
+          "Failed to initialize Firebase Web SDK."
+        );
+        fbReady = true;
+        readyResolve(false);
+        notify();
+      }
+    })();
   }
 
   function slugifyTitle(title) {
@@ -141,7 +430,26 @@
     return base || "lab-build-" + Date.now();
   }
 
+  function isCloudEnabled() {
+    return cloudConfigured;
+  }
+
+  function isReady() {
+    return fbReady;
+  }
+
+  function ready() {
+    return readyPromise;
+  }
+
+  function getCloudError() {
+    return cloudInitError;
+  }
+
   function getUser() {
+    if (cloudConfigured) {
+      return cloudUser;
+    }
     return state.members.find((m) => m.id === state.activeMemberId) || null;
   }
 
@@ -158,6 +466,10 @@
   }
 
   function getSavedSlugs() {
+    if (cloudConfigured) {
+      if (cloudUser) return cloudSavedSlugs;
+      return state.guestSavedSlugs || [];
+    }
     const user = getUser();
     if (user) {
       return state.savedByMember[user.id] || [];
@@ -175,13 +487,47 @@
   }
 
   function getBookings() {
+    if (cloudConfigured) {
+      return cloudUser ? cloudBookings : [];
+    }
     const user = getUser();
     if (!user) return [];
     return state.bookings.filter((b) => b.memberId === user.id);
   }
 
-  function signIn(email, password) {
+  async function signIn(email, password) {
     const normalized = String(email || "").trim().toLowerCase();
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return {
+          ok: false,
+          error: cloudInitError || "Firebase SDK is not ready yet.",
+        };
+      }
+      try {
+        const cred = await fbServices.signInWithEmailAndPassword(
+          fbServices.auth,
+          normalized,
+          String(password || "")
+        );
+        const profile = await ensureMemberProfileDoc(fbServices, cred.user);
+        cloudUser = profile;
+        cloudSavedSlugs = Array.isArray(profile.savedSlugs)
+          ? profile.savedSlugs
+          : [];
+        attachFirestoreSubscriptions(fbServices, cred.user);
+        notify();
+        return { ok: true, member: profile };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to sign in with Firebase."),
+        };
+      }
+    }
+
     const match = state.members.find(
       (m) => m.email.toLowerCase() === normalized
     );
@@ -203,7 +549,77 @@
     return { ok: true, member: match };
   }
 
+  async function signInWithGoogle() {
+    if (!cloudConfigured) {
+      return {
+        ok: false,
+        error:
+          "Google Sign-In requires Firebase config in js/firebase-config.js.",
+      };
+    }
+    await readyPromise;
+    if (!fbServices) {
+      return {
+        ok: false,
+        error: cloudInitError || "Firebase SDK failed to load.",
+      };
+    }
+    try {
+      const provider = new fbServices.GoogleAuthProvider();
+      const cred = await fbServices.signInWithPopup(fbServices.auth, provider);
+      const profile = await ensureMemberProfileDoc(fbServices, cred.user);
+      cloudUser = profile;
+      cloudSavedSlugs = Array.isArray(profile.savedSlugs)
+        ? profile.savedSlugs
+        : [];
+      attachFirestoreSubscriptions(fbServices, cred.user);
+      notify();
+      return { ok: true, member: profile };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(err, "Google Sign-In failed."),
+      };
+    }
+  }
+
+  async function sendPasswordReset(email) {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!normalized) {
+      return { ok: false, error: "Enter your college email address first." };
+    }
+    if (!cloudConfigured) {
+      return {
+        ok: false,
+        error: "Password reset emails are available once Firebase is configured.",
+      };
+    }
+    await readyPromise;
+    if (!fbServices) {
+      return { ok: false, error: "Firebase SDK not ready." };
+    }
+    try {
+      await fbServices.sendPasswordResetEmail(fbServices.auth, normalized);
+      return {
+        ok: true,
+        message: `Password reset email sent to ${normalized}.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(err, "Unable to send reset email."),
+      };
+    }
+  }
+
   function signInDemo(email) {
+    if (cloudConfigured) {
+      return {
+        ok: false,
+        error:
+          "Demo passes are disabled when Cloud Firestore is connected. Sign in with your account or Google.",
+      };
+    }
     const normalized = String(email || "").trim().toLowerCase();
     const match =
       state.members.find((m) => m.email.toLowerCase() === normalized) ||
@@ -221,8 +637,49 @@
     return { ok: true, member: match };
   }
 
-  function signUp(input) {
+  async function signUp(input) {
     const normalized = String(input.email || "").trim().toLowerCase();
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return {
+          ok: false,
+          error: cloudInitError || "Firebase SDK is not ready yet.",
+        };
+      }
+      try {
+        const cred = await fbServices.createUserWithEmailAndPassword(
+          fbServices.auth,
+          normalized,
+          String(input.password || "")
+        );
+        const displayName = String(input.name || "").trim().slice(0, 100);
+        if (displayName) {
+          await fbServices.updateAuthProfile(cred.user, { displayName });
+        }
+        const profile = await ensureMemberProfileDoc(fbServices, cred.user, {
+          name: displayName,
+          email: normalized,
+          department: input.department,
+          batchYear: input.batchYear,
+          focus: input.focus,
+        });
+        cloudUser = profile;
+        cloudSavedSlugs = Array.isArray(profile.savedSlugs)
+          ? profile.savedSlugs
+          : [];
+        attachFirestoreSubscriptions(fbServices, cred.user);
+        notify();
+        return { ok: true, member: profile };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to create lab account."),
+        };
+      }
+    }
+
     const existing = state.members.find(
       (m) => m.email.toLowerCase() === normalized
     );
@@ -263,11 +720,69 @@
     return { ok: true, member: newMember };
   }
 
-  function signOut() {
+  async function signOut() {
+    if (cloudConfigured && fbServices) {
+      clearCloudListeners();
+      cloudUser = null;
+      cloudSavedSlugs = [];
+      cloudBookings = [];
+      try {
+        await fbServices.signOut(fbServices.auth);
+      } catch {
+        // Ignore signOut errors
+      }
+      notify();
+      return;
+    }
     commit((prev) => Object.assign({}, prev, { activeMemberId: null }));
   }
 
-  function updateProfile(patch) {
+  async function updateProfile(patch) {
+    if (cloudConfigured) {
+      if (!fbServices || !cloudUser) {
+        return { ok: false, error: "Sign in first to update your profile." };
+      }
+      const nextFields = {
+        name:
+          String(patch.name || cloudUser.name || "Student Builder")
+            .trim()
+            .slice(0, 100) || "Student Builder",
+        role:
+          String(patch.role || cloudUser.role || "Student Builder")
+            .trim()
+            .slice(0, 80) || "Student Builder",
+        department:
+          String(patch.department || cloudUser.department || "ECE")
+            .trim()
+            .slice(0, 60) || "ECE",
+        batchYear: clampInt(
+          patch.batchYear,
+          2020,
+          2040,
+          cloudUser.batchYear || 2026
+        ),
+        focus: String(patch.focus ?? cloudUser.focus ?? "")
+          .trim()
+          .slice(0, 400),
+        githubUrl: String(patch.githubUrl || "").trim().slice(0, 200),
+        updatedAt: new Date().toISOString(),
+      };
+
+      cloudUser = Object.assign({}, cloudUser, nextFields);
+      notify();
+
+      try {
+        const userRef = fbServices.doc(fbServices.db, "users", cloudUser.uid);
+        await fbServices.updateDoc(userRef, nextFields);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Failed to update Firestore profile."),
+        };
+      }
+    }
+
     commit((prev) => {
       if (!prev.activeMemberId) return prev;
       return Object.assign({}, prev, {
@@ -276,6 +791,7 @@
         ),
       });
     });
+    return { ok: true };
   }
 
   function isSaved(slug) {
@@ -284,8 +800,34 @@
 
   function toggleSavedBuild(slug) {
     const currentlySaved = isSaved(slug);
+
+    if (cloudConfigured && cloudUser && fbServices) {
+      const nextList = currentlySaved
+        ? cloudSavedSlugs.filter((s) => s !== slug)
+        : [...cloudSavedSlugs, slug].slice(0, 100);
+      cloudSavedSlugs = nextList;
+      notify();
+
+      const userRef = fbServices.doc(fbServices.db, "users", cloudUser.uid);
+      fbServices
+        .updateDoc(userRef, {
+          savedSlugs: currentlySaved
+            ? fbServices.arrayRemove(slug)
+            : fbServices.arrayUnion(slug),
+          updatedAt: new Date().toISOString(),
+        })
+        .catch(() => {
+          // Revert if write rejected
+          cloudSavedSlugs = currentlySaved
+            ? [...nextList, slug]
+            : nextList.filter((s) => s !== slug);
+          notify();
+        });
+      return !currentlySaved;
+    }
+
     commit((prev) => {
-      if (prev.activeMemberId) {
+      if (!cloudConfigured && prev.activeMemberId) {
         const currentList = prev.savedByMember[prev.activeMemberId] || [];
         const nextList = currentList.includes(slug)
           ? currentList.filter((s) => s !== slug)
@@ -336,9 +878,11 @@
       keySpecs: [
         {
           label:
-            (input.keySpecLabel && input.keySpecLabel.trim()) || "Primary Metric",
+            (input.keySpecLabel && input.keySpecLabel.trim()) ||
+            "Primary Metric",
           value:
-            (input.keySpecValue && input.keySpecValue.trim()) || "Bench Verified",
+            (input.keySpecValue && input.keySpecValue.trim()) ||
+            "Bench Verified",
         },
         {
           label: "Platform",
@@ -391,7 +935,67 @@
     );
   }
 
-  function addBenchBooking(input) {
+  async function addBenchBooking(input) {
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices || !cloudUser) {
+        return {
+          ok: false,
+          requiresAuth: true,
+          error:
+            "Sign in with your lab account to reserve bench equipment in Cloud Firestore.",
+        };
+      }
+
+      const rawDate = String(input.date || "").trim();
+      const safeDate =
+        rawDate.length === 10
+          ? rawDate
+          : new Date().toISOString().slice(0, 10);
+
+      const bookingPayload = {
+        memberId: cloudUser.uid,
+        memberName:
+          String(cloudUser.name || "Student Builder").trim().slice(0, 100) ||
+          "Student Builder",
+        memberEmail:
+          String(cloudUser.email || "member@college.edu")
+            .trim()
+            .slice(0, 160) || "member@college.edu",
+        equipmentGroup:
+          String(input.equipmentGroup || "").trim().slice(0, 80) ||
+          "Bench Equipment",
+        toolName:
+          String(input.toolName || "").trim().slice(0, 100) || "Lab Bench",
+        date: safeDate,
+        slot: String(input.slot || "").trim().slice(0, 40) || "14:00 – 16:00",
+        projectNote: String(input.projectNote || "").trim().slice(0, 500),
+        status: "Confirmed",
+        createdAt: new Date().toISOString(),
+      };
+
+      try {
+        const docRef = await fbServices.addDoc(
+          fbServices.collection(fbServices.db, "bookings"),
+          bookingPayload
+        );
+        const created = Object.assign({ id: docRef.id }, bookingPayload);
+        if (!cloudBookings.some((b) => b.id === created.id)) {
+          cloudBookings = [created, ...cloudBookings];
+          notify();
+        }
+        return { ok: true, booking: created };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(
+            err,
+            "Unable to save bench booking to Firestore."
+          ),
+        };
+      }
+    }
+
     const user = getUser();
     const booking = {
       id: "bk-" + Date.now().toString(36),
@@ -407,15 +1011,33 @@
     commit((prev) =>
       Object.assign({}, prev, { bookings: [booking, ...prev.bookings] })
     );
-    return booking;
+    return { ok: true, booking };
   }
 
-  function cancelBenchBooking(id) {
+  async function cancelBenchBooking(id) {
+    if (cloudConfigured) {
+      if (!fbServices || !cloudUser) {
+        return { ok: false, error: "Sign in to cancel bookings." };
+      }
+      cloudBookings = cloudBookings.filter((b) => b.id !== id);
+      notify();
+      try {
+        await fbServices.deleteDoc(fbServices.doc(fbServices.db, "bookings", id));
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to cancel bench booking."),
+        };
+      }
+    }
+
     commit((prev) =>
       Object.assign({}, prev, {
         bookings: prev.bookings.filter((b) => b.id !== id),
       })
     );
+    return { ok: true };
   }
 
   function subscribe(fn) {
@@ -426,6 +1048,10 @@
   }
 
   window.IEDCAuth = {
+    isCloudEnabled,
+    isReady,
+    ready,
+    getCloudError,
     getUser,
     getDemoAccounts,
     getSavedSlugs,
@@ -433,6 +1059,8 @@
     getAllProjects,
     getBookings,
     signIn,
+    signInWithGoogle,
+    sendPasswordReset,
     signInDemo,
     signUp,
     signOut,

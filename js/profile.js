@@ -39,6 +39,7 @@
   function renderSignedOut() {
     const savedSlugs = auth.getSavedSlugs();
     const demoAccounts = auth.getDemoAccounts();
+    const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
 
     root.innerHTML = `
       <div class="rounded-2xl border border-border/90 bg-card p-6 sm:p-10">
@@ -72,6 +73,9 @@
           </a>
         </div>
 
+        ${
+          !isCloud
+            ? `
         <div class="mt-8 border-t border-border/80 pt-7">
           <p class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
             ${ICONS.shieldCheck("size-4")}
@@ -96,6 +100,13 @@
               .join("")}
           </div>
         </div>
+        `
+            : `
+        <div class="mt-8 border-t border-border/80 pt-6 text-xs text-muted-foreground">
+          Synced with <strong class="font-medium text-foreground">Firebase Auth &amp; Cloud Firestore</strong>. Sign in above to restore your saved builds and bench bookings.
+        </div>
+        `
+        }
       </div>
     `;
 
@@ -409,8 +420,8 @@
     // Bind events
     const signOutBtn = document.getElementById("profile-signout");
     if (signOutBtn) {
-      signOutBtn.addEventListener("click", () => {
-        auth.signOut();
+      signOutBtn.addEventListener("click", async () => {
+        await auth.signOut();
         renderHeader(null);
         render();
       });
@@ -452,8 +463,10 @@
     });
 
     root.querySelectorAll("[data-cancel-booking]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        auth.cancelBenchBooking(btn.getAttribute("data-cancel-booking") || "");
+      btn.addEventListener("click", async () => {
+        await auth.cancelBenchBooking(
+          btn.getAttribute("data-cancel-booking") || ""
+        );
         render();
       });
     });
@@ -472,12 +485,12 @@
 
     const settingsForm = document.getElementById("profile-settings-form");
     if (settingsForm) {
-      settingsForm.addEventListener("submit", (e) => {
+      settingsForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = new FormData(settingsForm);
         const name = String(fd.get("name") || "").trim();
         if (!name) return;
-        auth.updateProfile({
+        const res = await auth.updateProfile({
           name,
           role: String(fd.get("role") || "").trim() || "Student Builder",
           department: String(fd.get("department") || "").trim() || "ECE",
@@ -485,7 +498,10 @@
           githubUrl: String(fd.get("githubUrl") || "").trim() || undefined,
           focus: String(fd.get("focus") || "").trim(),
         });
-        settingsMsg = "Lab member profile updated.";
+        settingsMsg =
+          res && res.ok === false
+            ? res.error
+            : "Lab member profile updated.";
         renderHeader(null);
         render();
       });
@@ -493,6 +509,14 @@
   }
 
   function render() {
+    if (auth.isReady && !auth.isReady()) {
+      root.innerHTML = `
+        <div class="rounded-2xl border border-border/90 bg-card p-8 text-sm text-muted-foreground">
+          Connecting to your Firebase lab workbench…
+        </div>
+      `;
+      return;
+    }
     const user = auth.getUser();
     if (!user) {
       renderSignedOut();
@@ -500,6 +524,11 @@
       renderSignedIn(user);
     }
   }
+
+  auth.subscribe(() => {
+    renderHeader(null);
+    render();
+  });
 
   render();
 })();

@@ -220,6 +220,37 @@
     `;
   }
 
+  function updateSaveButtonEl(btn) {
+    if (!btn) return;
+    const slug = btn.getAttribute("data-save-slug") || "";
+    const title = btn.getAttribute("data-save-title") || "";
+    const showLabel = btn.getAttribute("data-show-label") === "1";
+    const nowSaved = window.IEDCAuth ? window.IEDCAuth.isSaved(slug) : false;
+
+    btn.setAttribute("aria-pressed", nowSaved ? "true" : "false");
+    btn.setAttribute(
+      "aria-label",
+      nowSaved
+        ? `Remove ${title} from saved builds`
+        : `Save ${title} to workbench`
+    );
+    btn.className = `js-save-build inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      showLabel ? "min-h-[34px] shadow-2xs " : ""
+    }${
+      nowSaved
+        ? "border-lab/40 bg-lab-soft/60 text-lab"
+        : "border-border bg-card text-muted-foreground hover:border-lab/40 hover:text-lab"
+    }`;
+    const label = nowSaved ? "Saved" : "Save";
+    btn.innerHTML = `${ICONS.bookmark("size-3.5 shrink-0", nowSaved)}${
+      showLabel
+        ? `<span>${label}</span>`
+        : `<span class="hidden sm:inline">${label}</span>`
+    }`;
+  }
+
+  let saveSyncSubscribed = false;
+
   function bindSaveButtons(rootEl) {
     const scope = rootEl || document;
     scope.querySelectorAll(".js-save-build").forEach((btn) => {
@@ -230,32 +261,17 @@
         e.stopPropagation();
         if (!window.IEDCAuth) return;
         const slug = btn.getAttribute("data-save-slug") || "";
-        const title = btn.getAttribute("data-save-title") || "";
-        const showLabel = btn.getAttribute("data-show-label") === "1";
-        const nowSaved = window.IEDCAuth.toggleSavedBuild(slug);
-
-        btn.setAttribute("aria-pressed", nowSaved ? "true" : "false");
-        btn.setAttribute(
-          "aria-label",
-          nowSaved
-            ? `Remove ${title} from saved builds`
-            : `Save ${title} to workbench`
-        );
-        btn.className = `js-save-build inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          showLabel ? "min-h-[34px] shadow-2xs " : ""
-        }${
-          nowSaved
-            ? "border-lab/40 bg-lab-soft/60 text-lab"
-            : "border-border bg-card text-muted-foreground hover:border-lab/40 hover:text-lab"
-        }`;
-        const label = nowSaved ? "Saved" : "Save";
-        btn.innerHTML = `${ICONS.bookmark("size-3.5 shrink-0", nowSaved)}${
-          showLabel
-            ? `<span>${label}</span>`
-            : `<span class="hidden sm:inline">${label}</span>`
-        }`;
+        window.IEDCAuth.toggleSavedBuild(slug);
+        updateSaveButtonEl(btn);
       });
     });
+
+    if (!saveSyncSubscribed && window.IEDCAuth) {
+      saveSyncSubscribed = true;
+      window.IEDCAuth.subscribe(() => {
+        document.querySelectorAll(".js-save-build").forEach(updateSaveButtonEl);
+      });
+    }
   }
 
   function renderProjectCardHtml(project, options) {
@@ -1306,6 +1322,9 @@
     let slotVal = TIME_SLOTS[0];
     let noteVal = "";
     let confirmed = null;
+    let bookingError = "";
+    let bookingAuthRequired = false;
+    let isSubmitting = false;
 
     function render() {
       const tools =
@@ -1326,6 +1345,23 @@
                   <span class="font-mono text-foreground">${escapeHtml(confirmed.slot)}</span>.
                 </p>
               </div>
+            </div>
+          `
+              : ""
+          }
+          ${
+            bookingError
+              ? `
+            <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-xs text-destructive">
+              <div class="flex items-start gap-2">
+                ${ICONS.alertCircle("mt-0.5 size-4 shrink-0")}
+                <span>${escapeHtml(bookingError)}</span>
+              </div>
+              ${
+                bookingAuthRequired
+                  ? `<a href="login.html" class="inline-flex h-8 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-lab">Sign In</a>`
+                  : ""
+              }
             </div>
           `
               : ""
@@ -1383,9 +1419,9 @@
               </p>
             </div>
 
-            <button type="submit" class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-lab px-4 text-sm font-medium text-white transition-colors hover:bg-lab/90">
+            <button type="submit" ${isSubmitting ? "disabled" : ""} class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-lab px-4 text-sm font-medium text-white transition-colors hover:bg-lab/90 disabled:opacity-60">
               ${ICONS.calendarCheck("size-4")}
-              <span>Confirm Bench Slot</span>
+              <span>${isSubmitting ? "Saving Bench Slot…" : "Confirm Bench Slot"}</span>
             </button>
           </form>
         </div>
@@ -1418,8 +1454,11 @@
         }
       });
 
-      formEl.addEventListener("submit", (e) => {
+      formEl.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        bookingError = "";
+        bookingAuthRequired = false;
         if (!noteVal.trim()) {
           noteErrEl.classList.remove("hidden");
           noteErrEl.classList.add("flex");
@@ -1427,13 +1466,23 @@
           noteEl.focus();
           return;
         }
-        const created = window.IEDCAuth.addBenchBooking({
+        isSubmitting = true;
+        render();
+        const res = await window.IEDCAuth.addBenchBooking({
           equipmentGroup: selectedGroup,
           toolName: selectedTool,
           date: dateVal,
           slot: slotVal,
           projectNote: noteVal,
         });
+        isSubmitting = false;
+        if (res && res.ok === false) {
+          bookingError = res.error || "Unable to save reservation.";
+          bookingAuthRequired = Boolean(res.requiresAuth);
+          render();
+          return;
+        }
+        const created = (res && res.booking) || res;
         confirmed = created;
         noteVal = "";
         render();

@@ -34,6 +34,7 @@
   function renderBookingAuthBanner() {
     if (!bookingStatusEl) return;
     const auth = window.IEDCAuth;
+    const isCloud = auth && auth.isCloudEnabled ? auth.isCloudEnabled() : false;
     const user = auth ? auth.getUser() : null;
     const bookings = auth ? auth.getBookings() : [];
 
@@ -42,7 +43,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p class="font-medium text-foreground">Booking as ${escapeHtml(user.name)} (${escapeHtml(user.department)})</p>
-            <p class="mt-0.5 text-muted-foreground">${bookings.length} active reservation${bookings.length === 1 ? "" : "s"} in your workbench.</p>
+            <p class="mt-0.5 text-muted-foreground">${bookings.length} active reservation${bookings.length === 1 ? "" : "s"} ${isCloud ? "synced in Cloud Firestore" : "in your workbench"}.</p>
           </div>
           <a href="profile.html?tab=bookings" class="inline-flex h-7 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">
             <span>Manage Bookings</span>
@@ -53,7 +54,7 @@
     } else {
       bookingStatusEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-muted-foreground">Sign in or create an account to keep bench reservations synced across your workbench.</p>
+          <p class="text-muted-foreground">${isCloud ? "Sign in or create a lab account to save bench reservations to Cloud Firestore." : "Sign in or create an account to keep bench reservations synced across your workbench."}</p>
           <a href="login.html" class="inline-flex h-7 items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">Sign In</a>
         </div>
       `;

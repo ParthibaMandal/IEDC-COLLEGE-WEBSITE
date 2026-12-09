@@ -16,6 +16,9 @@
   let showPassword = false;
   let showRecoveryHint = false;
   let formError = "";
+  let resetNotice = "";
+  let isSubmitting = false;
+  const draft = { name: "", email: "", department: "ECE", batchYear: "2027", focus: "" };
 
   function validateField(field, val) {
     const trimmed = String(val || "").trim();
@@ -44,6 +47,7 @@
   function render() {
     const user = auth.getUser();
     const demoAccounts = auth.getDemoAccounts();
+    const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
 
     root.innerHTML = `
       <div class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-6">
@@ -121,7 +125,7 @@
                 ? `
               <div class="space-y-1.5">
                 <label for="full-name" class="block text-sm font-medium text-foreground">Full Name <span aria-hidden="true" class="text-copper">*</span></label>
-                <input id="full-name" name="fullName" type="text" autocomplete="name" required placeholder="e.g. Meera Krishnan" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="full-name" name="fullName" type="text" autocomplete="name" required value="${escapeHtml(draft.name)}" placeholder="e.g. Meera Krishnan" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
                 <p id="err-name" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
               </div>
 
@@ -145,7 +149,7 @@
 
             <div class="space-y-1.5">
               <label for="email" class="block text-sm font-medium text-foreground">College Email <span aria-hidden="true" class="text-copper">*</span></label>
-              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required placeholder="student@college.edu" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="student@college.edu" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
               <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
               <p id="hint-email" class="text-xs text-muted-foreground">
                 ${
@@ -187,12 +191,25 @@
                   ? `
                 <div class="mt-2 flex items-start gap-2.5 rounded-lg border border-border bg-secondary/50 p-3 text-xs">
                   ${ICONS.keyRound("mt-0.5 size-4 shrink-0 text-lab")}
-                  <div>
-                    <p class="font-semibold text-foreground">Lab Account Reset &amp; Demo Recovery</p>
-                    <p class="mt-0.5 text-muted-foreground">
-                      Seeded demo builder accounts use <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">iedc2026</code>.
-                      For badge resets in the makerspace, email <a href="mailto:iedc-hardware@college.edu" class="font-medium text-lab underline">iedc-hardware@college.edu</a>.
+                  <div class="space-y-2">
+                    <p class="font-semibold text-foreground">${isCloud ? "Reset Account Password" : "Lab Account Reset &amp; Demo Recovery"}</p>
+                    <p class="text-muted-foreground">
+                      ${
+                        isCloud
+                          ? "Enter your college email above and click below to send a Firebase password reset link."
+                          : 'Seeded demo builder accounts use <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">iedc2026</code>. For badge resets in the makerspace, email <a href="mailto:iedc-hardware@college.edu" class="font-medium text-lab underline">iedc-hardware@college.edu</a>.'
+                      }
                     </p>
+                    ${
+                      isCloud
+                        ? `<button type="button" id="send-reset-btn" class="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted">Send Reset Email</button>`
+                        : ""
+                    }
+                    ${
+                      resetNotice
+                        ? `<p class="font-medium text-lab">${escapeHtml(resetNotice)}</p>`
+                        : ""
+                    }
                   </div>
                 </div>
               `
@@ -213,14 +230,26 @@
                 : ""
             }
 
-            <div class="pt-2">
-              <button type="submit" class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">
+            <div class="space-y-2.5 pt-2">
+              <button type="submit" ${isSubmitting ? "disabled" : ""} class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab disabled:opacity-60">
                 ${
-                  isSignUp
-                    ? `<span>Create Account &amp; Open Workbench</span>`
-                    : `<span>Sign In to Lab Workbench</span>${ICONS.arrowRight("size-4")}`
+                  isSubmitting
+                    ? `<span>${isSignUp ? "Creating Account…" : "Signing In…"}</span>`
+                    : isSignUp
+                      ? `<span>Create Account &amp; Open Workbench</span>`
+                      : `<span>Sign In to Lab Workbench</span>${ICONS.arrowRight("size-4")}`
                 }
               </button>
+              ${
+                isCloud
+                  ? `
+                <button type="button" id="google-signin-btn" ${isSubmitting ? "disabled" : ""} class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60">
+                  ${ICONS.shieldCheck("size-4 text-lab")}
+                  <span>Continue with Google</span>
+                </button>
+              `
+                  : ""
+              }
             </div>
           </form>
 
@@ -233,39 +262,55 @@
           </div>
         </section>
 
-        <aside aria-label="Lab workbench features and demo accounts" class="space-y-6 lg:col-span-5">
-          <div class="rounded-2xl border border-border/90 bg-secondary/45 p-6">
-            <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
-              ${ICONS.shieldCheck("size-4")}
-              <span>Instant Demo Lab Passes</span>
+        <aside aria-label="Lab workbench features and database status" class="space-y-6 lg:col-span-5">
+          ${
+            isCloud
+              ? `
+            <div class="rounded-2xl border border-lab/30 bg-lab-soft/45 p-6">
+              <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
+                ${ICONS.shieldCheck("size-4")}
+                <span>Cloud Firestore + Auth Active</span>
+              </div>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Student accounts, saved reference builds, and equipment reservations are encrypted and stored in your Firebase project.
+              </p>
             </div>
-            <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Explore the full student workbench right away using a seeded campus builder profile. Bookmarks, equipment bookings, and build submissions persist locally in your browser.
-            </p>
-            <div class="mt-4 space-y-2.5">
-              ${demoAccounts
-                .map(
-                  (demo) => `
-                <button type="button" data-demo-email="${escapeHtml(demo.email)}" class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/90 bg-card px-4 py-3 text-left transition-colors hover:border-lab/50 hover:bg-lab-soft/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="font-heading text-sm font-semibold text-foreground">${escapeHtml(demo.name)}</span>
-                      <span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">${escapeHtml(demo.clearanceLevel)}</span>
+          `
+              : `
+            <div class="rounded-2xl border border-border/90 bg-secondary/45 p-6">
+              <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
+                ${ICONS.shieldCheck("size-4")}
+                <span>Instant Demo Lab Passes</span>
+              </div>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Running in local preview mode. Paste your Firebase keys in <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">js/firebase-config.js</code> to sync accounts, bookmarks, and bookings with Cloud Firestore, or explore now with a demo pass:
+              </p>
+              <div class="mt-4 space-y-2.5">
+                ${demoAccounts
+                  .map(
+                    (demo) => `
+                  <button type="button" data-demo-email="${escapeHtml(demo.email)}" class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/90 bg-card px-4 py-3 text-left transition-colors hover:border-lab/50 hover:bg-lab-soft/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-heading text-sm font-semibold text-foreground">${escapeHtml(demo.name)}</span>
+                        <span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">${escapeHtml(demo.clearanceLevel)}</span>
+                      </div>
+                      <p class="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                        ${escapeHtml(demo.email)} · ${escapeHtml(demo.department)} ’${escapeHtml(String(demo.batchYear).slice(-2))}
+                      </p>
                     </div>
-                    <p class="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                      ${escapeHtml(demo.email)} · ${escapeHtml(demo.department)} ’${escapeHtml(String(demo.batchYear).slice(-2))}
-                    </p>
-                  </div>
-                  <span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-lab transition-transform group-hover:translate-x-0.5">
-                    <span>Enter</span>
-                    ${ICONS.arrowRight("size-3.5")}
-                  </span>
-                </button>
-              `
-                )
-                .join("")}
+                    <span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-lab transition-transform group-hover:translate-x-0.5">
+                      <span>Enter</span>
+                      ${ICONS.arrowRight("size-3.5")}
+                    </span>
+                  </button>
+                `
+                  )
+                  .join("")}
+              </div>
             </div>
-          </div>
+          `
+          }
 
           <div class="rounded-2xl border border-border/90 bg-card p-6">
             <h3 class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">What a Lab Account Unlocks</h3>
@@ -299,8 +344,8 @@
 
     const signOutBtn = document.getElementById("auth-signout-btn");
     if (signOutBtn) {
-      signOutBtn.addEventListener("click", () => {
-        auth.signOut();
+      signOutBtn.addEventListener("click", async () => {
+        await auth.signOut();
         renderHeader(null);
         render();
       });
@@ -310,7 +355,43 @@
     if (forgotBtn) {
       forgotBtn.addEventListener("click", () => {
         showRecoveryHint = !showRecoveryHint;
+        resetNotice = "";
         render();
+      });
+    }
+
+    const sendResetBtn = document.getElementById("send-reset-btn");
+    if (sendResetBtn) {
+      sendResetBtn.addEventListener("click", async () => {
+        const emailInput = document.getElementById("email");
+        const res = await auth.sendPasswordReset(
+          emailInput ? emailInput.value : ""
+        );
+        if (res.ok) {
+          formError = "";
+          resetNotice = res.message;
+        } else {
+          formError = res.error;
+        }
+        render();
+      });
+    }
+
+    const googleBtn = document.getElementById("google-signin-btn");
+    if (googleBtn) {
+      googleBtn.addEventListener("click", async () => {
+        if (isSubmitting) return;
+        formError = "";
+        isSubmitting = true;
+        render();
+        const res = await auth.signInWithGoogle();
+        isSubmitting = false;
+        if (res.ok) {
+          window.location.href = "profile.html";
+        } else {
+          formError = res.error;
+          render();
+        }
       });
     }
 
@@ -364,8 +445,9 @@
     }
 
     if (formEl) {
-      formEl.addEventListener("submit", (e) => {
+      formEl.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         formError = "";
         const nameErr = isSignUp ? validateField("name", nameEl && nameEl.value) : "";
         const emailErr = validateField("email", emailEl && emailEl.value);
@@ -392,16 +474,30 @@
         }
 
         const fd = new FormData(formEl);
-        const result = isSignUp
-          ? auth.signUp({
+        draft.name = String(fd.get("fullName") || "");
+        draft.email = String(fd.get("email") || "");
+        draft.department = String(fd.get("department") || "ECE");
+        draft.batchYear = String(fd.get("batchYear") || "2027");
+        draft.focus = String(fd.get("focus") || "");
+        const submitPayload = isSignUp
+          ? {
               name: fd.get("fullName"),
               email: fd.get("email"),
               password: fd.get("password"),
               department: fd.get("department"),
               batchYear: Number(fd.get("batchYear")),
               focus: fd.get("focus"),
-            })
-          : auth.signIn(fd.get("email"), fd.get("password"));
+            }
+          : { email: fd.get("email"), password: fd.get("password") };
+
+        isSubmitting = true;
+        render();
+
+        const result = isSignUp
+          ? await auth.signUp(submitPayload)
+          : await auth.signIn(submitPayload.email, submitPayload.password);
+
+        isSubmitting = false;
 
         if (!result.ok) {
           formError = result.error;
@@ -412,6 +508,11 @@
       });
     }
   }
+
+  auth.subscribe(() => {
+    renderHeader(null);
+    if (!isSubmitting) render();
+  });
 
   render();
 })();
