@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-lab: var(--lab);
+  --color-lab-soft: var(--lab-soft);
+  --color-copper: var(--copper);
+  --color-copper-soft: var(--copper-soft);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+}
+
+:root {
+  --background: #f7f7f5;
+  --foreground: #121417;
+  --card: #ffffff;
+  --card-foreground: #121417;
+  --popover: #ffffff;
+  --popover-foreground: #121417;
+  --primary: #121417;
+  --primary-foreground: #ffffff;
+  --secondary: #ecece8;
+  --secondary-foreground: #121417;
+  --muted: #ecece8;
+  --muted-foreground: #525862;
+  --accent: #e4eeeb;
+  --accent-foreground: #0e5a4c;
+  --destructive: #b91c1c;
+  --border: #dcdcd6;
+  --input: #c5c5bd;
+  --ring: #0e5a4c;
+  --radius: 0.375rem;
+
+  --lab: #0e5a4c;
+  --lab-soft: #e4eeeb;
+  --copper: #9e4314;
+  --copper-soft: rgba(158, 67, 20, 0.1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    @apply font-sans antialiased;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  body {
+    @apply min-h-dvh flex flex-col bg-background text-foreground leading-relaxed;
+    -webkit-tap-highlight-color: rgba(14, 90, 76, 0.14);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  [id] {
+    scroll-margin-top: 5rem;
+  }
+}
+
+@keyframes gridCellPulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.08;
+  }
+}
+
+@keyframes pinRipple {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes tracePulse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -80;
+  }
+}
+
+.bench-grid-mask {
+  -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 52%, transparent 100%);
+}
+
+.grid-pulse-cell {
+  fill: var(--lab);
+  opacity: 0;
+  animation: gridCellPulse 5.6s ease-in-out infinite;
+}
+
+.trace-pulse-line {
+  animation: tracePulse 2.2s linear infinite;
+}
+
+.callout-pin-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--copper);
+  animation: pinRipple 1.8s ease-out infinite;
+}
+
+.is-offscreen .grid-pulse-cell,
+.is-offscreen .trace-pulse-line,
+.is-offscreen .callout-pin-active::after {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .grid-pulse-cell,
+  .trace-pulse-line,
+  .callout-pin-active::after {
+    animation: none !important;
+  }
+}
