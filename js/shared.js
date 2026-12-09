@@ -709,18 +709,21 @@
       .join("");
 
     const mobileLinks = siteConfig.navLinks
-      .map((item) => {
+      .map((item, idx) => {
         const isActive = item.key === activeKey;
         return `
           <a
             href="${item.href}"
             data-nav-key="${escapeHtml(item.key)}"
             ${isActive ? 'aria-current="page"' : ""}
-            class="drawer-link flex min-h-11 items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+            class="drawer-link drawer-nav-item flex min-h-11 items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
               isActive ? "is-active" : ""
             }"
           >
-            <span>${escapeHtml(item.label)}</span>
+            <span class="inline-flex min-w-0 items-center gap-2.5">
+              <span class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">0${idx + 1}</span>
+              <span class="truncate">${escapeHtml(item.label)}</span>
+            </span>
             ${ICONS.chevronRight("size-3.5 shrink-0 text-muted-foreground")}
           </a>
         `;
@@ -818,18 +821,38 @@
           <button type="button" id="cmd-trigger-mobile" aria-label="Search builds and parts" class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
             ${ICONS.search("size-4")}
           </button>
-          <button type="button" id="mobile-menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
-            ${ICONS.menu("size-4")}
+          <button
+            type="button"
+            id="mobile-menu-open"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+            class="hamburger-btn"
+          >
+            <span class="hamburger-lines" aria-hidden="true">
+              <span class="hamburger-line hamburger-line-1"></span>
+              <span class="hamburger-line hamburger-line-2"></span>
+              <span class="hamburger-line hamburger-line-3"></span>
+            </span>
           </button>
         </div>
       </div>
       <div class="site-scroll-progress" aria-hidden="true"></div>
+    `;
 
+    let drawerPortal = document.getElementById("mobile-drawer-portal");
+    if (!drawerPortal) {
+      drawerPortal = document.createElement("div");
+      drawerPortal.id = "mobile-drawer-portal";
+      document.body.appendChild(drawerPortal);
+    }
+
+    drawerPortal.innerHTML = `
       <div id="drawer-backdrop" class="drawer-backdrop fixed inset-0 z-50 bg-foreground/30 backdrop-blur-xs" aria-hidden="true"></div>
-      <aside id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile navigation" aria-hidden="true" class="mobile-drawer fixed inset-y-0 right-0 z-50 flex w-[min(19rem,86vw)] flex-col justify-between gap-4 overflow-y-auto overscroll-contain border-l border-border bg-card p-5 shadow-lg">
+      <aside id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile navigation" aria-hidden="true" class="mobile-drawer fixed inset-y-0 right-0 z-50 flex w-[min(19rem,86vw)] flex-col justify-between gap-4 overflow-y-auto overscroll-contain border-l border-border bg-card px-5 shadow-lg">
         <div class="flex flex-col gap-4">
           <div class="flex items-start justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex min-w-0 items-center gap-2.5">
               <span aria-hidden="true" class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 ${ICONS.cpu("size-4")}
               </span>
@@ -838,10 +861,18 @@
                 <div class="truncate text-xs text-muted-foreground">${escapeHtml(siteConfig.collegeName)}</div>
               </div>
             </div>
-            <button type="button" id="mobile-menu-close" aria-label="Close navigation menu" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" id="mobile-menu-close" aria-label="Close navigation menu" class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
               ${ICONS.x("size-4")}
             </button>
           </div>
+
+          <button type="button" id="drawer-cmd-trigger" class="inline-flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-xs text-muted-foreground transition-colors hover:border-input hover:text-foreground">
+            <span class="inline-flex items-center gap-2">
+              ${ICONS.search("size-3.5 shrink-0")}
+              <span>Search builds, PCBs &amp; BOM…</span>
+            </span>
+          </button>
+
           <hr class="border-border" />
           <div class="flex flex-col gap-1">
             <span class="px-3 pb-1 font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">Navigation</span>
@@ -851,11 +882,12 @@
           </div>
         </div>
         <div class="flex flex-col gap-3 border-t border-border pt-3">
-          <a href="lab.html#submit" class="drawer-link inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-lab">
+          <a href="lab.html#submit" class="drawer-link inline-flex h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-lab">
             <span>Submit a Build</span>
             ${ICONS.arrowUpRight("size-4 shrink-0")}
           </a>
           ${authMobileHtml}
+          <p class="pt-1 font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(siteConfig.location)}</p>
         </div>
       </aside>
     `;
@@ -863,6 +895,7 @@
     const dialog = ensureCommandDialog();
     const cmdDesk = document.getElementById("cmd-trigger-desktop");
     const cmdMob = document.getElementById("cmd-trigger-mobile");
+    const cmdDrawer = document.getElementById("drawer-cmd-trigger");
     if (cmdDesk) cmdDesk.addEventListener("click", () => dialog.openFinder());
     if (cmdMob) cmdMob.addEventListener("click", () => dialog.openFinder());
 
@@ -878,8 +911,13 @@
       isOpen = open;
       backdrop.classList.toggle("is-open", open);
       drawer.classList.toggle("is-open", open);
+      openBtn.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", open ? "false" : "true");
       openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      openBtn.setAttribute(
+        "aria-label",
+        open ? "Close navigation menu" : "Open navigation menu"
+      );
       document.body.style.overflow = open ? "hidden" : "";
       if (open && closeBtn) {
         closeBtn.focus();
@@ -893,19 +931,71 @@
       close: () => setDrawer(false),
     };
 
-    if (openBtn) openBtn.addEventListener("click", () => setDrawer(true));
+    if (cmdDrawer) {
+      cmdDrawer.addEventListener("click", () => {
+        setDrawer(false);
+        dialog.openFinder();
+      });
+    }
+    if (openBtn) openBtn.addEventListener("click", () => setDrawer(!isOpen));
     if (closeBtn) closeBtn.addEventListener("click", () => setDrawer(false));
     if (backdrop) backdrop.addEventListener("click", () => setDrawer(false));
+
     if (drawer) {
       drawer.querySelectorAll(".drawer-link").forEach((link) => {
         link.addEventListener("click", () => {
           isOpen = false;
           backdrop.classList.remove("is-open");
           drawer.classList.remove("is-open");
+          openBtn.classList.remove("is-open");
           drawer.setAttribute("aria-hidden", "true");
-          if (openBtn) openBtn.setAttribute("aria-expanded", "false");
+          openBtn.setAttribute("aria-expanded", "false");
+          openBtn.setAttribute("aria-label", "Open navigation menu");
           document.body.style.overflow = "";
         });
+      });
+
+      // Swipe right to dismiss drawer smoothly on touch devices
+      let touchStartX = 0;
+      let touchStartY = 0;
+      drawer.addEventListener(
+        "touchstart",
+        (e) => {
+          if (!isOpen || !e.touches[0]) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+      drawer.addEventListener(
+        "touchend",
+        (e) => {
+          if (!isOpen || !e.changedTouches[0]) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+          if (dx > 60 && dy < 50) {
+            setDrawer(false);
+          }
+        },
+        { passive: true }
+      );
+
+      // Keep keyboard focus trapped inside drawer while open
+      drawer.addEventListener("keydown", (e) => {
+        if (!isOpen || e.key !== "Tab") return;
+        const focusables = drawer.querySelectorAll(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       });
     }
 
@@ -931,7 +1021,20 @@
         },
         { passive: true }
       );
-      window.addEventListener("resize", syncScrollHeader, { passive: true });
+      window.addEventListener(
+        "resize",
+        () => {
+          syncScrollHeader();
+          if (
+            window.innerWidth >= 1024 &&
+            activeDrawerController &&
+            activeDrawerController.isOpen()
+          ) {
+            activeDrawerController.close();
+          }
+        },
+        { passive: true }
+      );
     }
 
     syncScrollHeader();
