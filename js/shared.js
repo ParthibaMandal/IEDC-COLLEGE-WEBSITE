@@ -661,6 +661,22 @@
     return dialog;
   }
 
+  let headerScrollRaf = 0;
+  let headerListenersBound = false;
+  let activeDrawerController = null;
+
+  function syncScrollHeader() {
+    const header = document.getElementById("site-header");
+    if (!header) return;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    header.classList.toggle("is-scrolled", scrollTop > 10);
+
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const progress =
+      maxScroll > 20 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0;
+    header.style.setProperty("--scroll-progress", progress.toFixed(4));
+  }
+
   function renderHeader(activeKey) {
     const header = document.getElementById("site-header");
     if (!header) return;
@@ -671,6 +687,10 @@
     const savedSlugs = auth ? auth.getSavedSlugs() : [];
     const currentPath = window.location.pathname;
     const isProfile = currentPath.endsWith("profile.html");
+    const isMac = /Mac|iPhone|iPad|iPod/i.test(
+      navigator.platform || navigator.userAgent || ""
+    );
+    const shortcutHint = isMac ? "⌘K" : "Ctrl K";
 
     const desktopLinks = siteConfig.navLinks
       .map((item) => {
@@ -680,11 +700,7 @@
             href="${item.href}"
             data-nav-key="${escapeHtml(item.key)}"
             ${isActive ? 'aria-current="page"' : ""}
-            class="nav-link relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
-              isActive
-                ? "is-active bg-lab-soft text-lab"
-                : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-            }"
+            class="nav-link ${isActive ? "is-active" : ""}"
           >
             ${escapeHtml(item.label)}
           </a>
@@ -700,13 +716,12 @@
             href="${item.href}"
             data-nav-key="${escapeHtml(item.key)}"
             ${isActive ? 'aria-current="page"' : ""}
-            class="drawer-link rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-lab-soft text-lab"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            class="drawer-link flex min-h-11 items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              isActive ? "is-active" : ""
             }"
           >
-            ${escapeHtml(item.label)}
+            <span>${escapeHtml(item.label)}</span>
+            ${ICONS.chevronRight("size-3.5 shrink-0 text-muted-foreground")}
           </a>
         `;
       })
@@ -734,19 +749,24 @@
         </a>
       `
       : `
-        <a href="login.html" class="inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-          Sign In
-        </a>
-        <a href="signup.html" class="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium whitespace-nowrap text-foreground shadow-2xs transition-colors hover:bg-muted">
-          Create Account
+        <a href="login.html" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+          ${ICONS.user("size-3.5 shrink-0")}
+          <span>Sign In</span>
         </a>
       `;
 
     const authMobileHtml = user
       ? `
-        <a href="profile.html" class="drawer-link inline-flex min-h-11 items-center gap-2 rounded-md border border-lab/30 bg-lab-soft/50 px-3 py-2 text-sm font-medium text-lab">
-          ${ICONS.user("size-4 shrink-0")}
-          <span>${escapeHtml(user.name)} · Workbench</span>
+        <a href="profile.html" class="drawer-link flex min-h-11 items-center justify-between gap-2 rounded-md border border-lab/30 bg-lab-soft/50 px-3 py-2 text-sm font-medium text-lab">
+          <span class="inline-flex min-w-0 items-center gap-2">
+            ${ICONS.user("size-4 shrink-0")}
+            <span class="truncate">${escapeHtml(user.name)} · Workbench</span>
+          </span>
+          ${
+            savedSlugs.length > 0
+              ? `<span class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-lab">${savedSlugs.length}</span>`
+              : ""
+          }
         </a>
       `
       : `
@@ -755,72 +775,88 @@
             ${ICONS.logIn("size-4 shrink-0")}
             <span>Sign In</span>
           </a>
-          <a href="signup.html" class="drawer-link inline-flex min-h-11 items-center rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
-            Create Account
+          <a href="signup.html" class="drawer-link inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+            ${ICONS.plusCircle("size-4 shrink-0")}
+            <span>Create Lab Account</span>
           </a>
         </div>
       `;
 
-    header.className =
-      "sticky top-0 z-40 border-b border-border bg-background/92 pt-[env(safe-area-inset-top)] backdrop-blur-md";
+    header.className = "site-header";
 
     header.innerHTML = `
-      <div class="mx-auto flex h-17 w-full max-w-328 items-center justify-between px-5 sm:px-8 lg:px-10">
-        <a href="index.html" class="group flex items-center gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
-          <span aria-hidden="true" class="inline-flex size-8.5 items-center justify-center rounded-md bg-primary text-primary-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] group-hover:bg-lab group-active:scale-95">
+      <div class="site-header-inner">
+        <a href="index.html" class="group flex min-w-0 shrink-0 items-center gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
+          <span aria-hidden="true" class="inline-flex size-8.5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out-expo)] group-hover:scale-[1.04] group-hover:bg-lab group-active:scale-95">
             ${ICONS.cpu("size-4")}
           </span>
-          <span class="flex flex-col">
-            <span class="font-heading text-[0.9375rem] leading-tight font-semibold text-foreground">${escapeHtml(siteConfig.shortName)}</span>
-            <span class="text-xs text-muted-foreground">${escapeHtml(siteConfig.collegeName)}</span>
+          <span class="flex min-w-0 flex-col">
+            <span class="truncate font-heading text-[0.9375rem] leading-tight font-semibold text-foreground">${escapeHtml(siteConfig.shortName)}</span>
+            <span class="truncate text-xs text-muted-foreground">${escapeHtml(siteConfig.collegeName)}</span>
           </span>
         </a>
 
-        <nav aria-label="Primary navigation" class="hidden items-center gap-1 min-[900px]:flex">
+        <nav aria-label="Primary navigation" class="nav-rail">
           ${desktopLinks}
-          <div class="ml-2 flex shrink-0 items-center gap-1.5">
-            <button type="button" id="cmd-trigger-desktop" aria-label="Open quick build and part finder" class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2.5 text-xs font-normal text-muted-foreground shadow-2xs transition-colors hover:border-input hover:text-foreground">
-              ${ICONS.search("size-3.5")}
-              <span>Quick find…</span>
-              <kbd class="rounded-xs border border-border bg-background px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground">⌘K</kbd>
-            </button>
-            ${authDesktopHtml}
-            <a href="lab.html#submit" class="inline-flex h-8 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-lab">
-              Submit a Build
-            </a>
-          </div>
         </nav>
 
-        <div class="flex items-center gap-2 min-[900px]:hidden">
-          <button type="button" id="cmd-trigger-mobile" aria-label="Search builds and parts" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card shadow-2xs">
+        <div class="nav-actions-desktop">
+          <button type="button" id="cmd-trigger-desktop" aria-label="Open quick build and part finder" class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2.5 text-xs font-normal text-muted-foreground shadow-2xs transition-colors hover:border-input hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            ${ICONS.search("size-3.5 shrink-0")}
+            <span class="nav-cmd-label">Quick find…</span>
+            <kbd class="rounded-xs border border-border bg-background px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground">${shortcutHint}</kbd>
+          </button>
+          <span class="nav-divider" aria-hidden="true"></span>
+          ${authDesktopHtml}
+          <a href="lab.html#submit" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-colors hover:bg-lab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span>Submit a Build</span>
+            ${ICONS.arrowUpRight("size-3.5 shrink-0")}
+          </a>
+        </div>
+
+        <div class="nav-actions-mobile">
+          <button type="button" id="cmd-trigger-mobile" aria-label="Search builds and parts" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
             ${ICONS.search("size-4")}
           </button>
-          <button type="button" id="mobile-menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card shadow-2xs">
+          <button type="button" id="mobile-menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
             ${ICONS.menu("size-4")}
           </button>
         </div>
       </div>
+      <div class="site-scroll-progress" aria-hidden="true"></div>
 
       <div id="drawer-backdrop" class="drawer-backdrop fixed inset-0 z-50 bg-foreground/30 backdrop-blur-xs" aria-hidden="true"></div>
-      <aside id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile navigation" aria-hidden="true" class="mobile-drawer fixed inset-y-0 right-0 z-50 flex w-[min(19rem,86vw)] flex-col gap-4 overflow-y-auto overscroll-contain border-l border-border bg-card p-5 shadow-lg">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="font-heading text-[0.9375rem] font-semibold">${escapeHtml(siteConfig.shortName)}</div>
-            <div class="text-xs text-muted-foreground">${escapeHtml(siteConfig.collegeName)}</div>
+      <aside id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile navigation" aria-hidden="true" class="mobile-drawer fixed inset-y-0 right-0 z-50 flex w-[min(19rem,86vw)] flex-col justify-between gap-4 overflow-y-auto overscroll-contain border-l border-border bg-card p-5 shadow-lg">
+        <div class="flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span aria-hidden="true" class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                ${ICONS.cpu("size-4")}
+              </span>
+              <div class="min-w-0">
+                <div class="truncate font-heading text-[0.9375rem] font-semibold">${escapeHtml(siteConfig.shortName)}</div>
+                <div class="truncate text-xs text-muted-foreground">${escapeHtml(siteConfig.collegeName)}</div>
+              </div>
+            </div>
+            <button type="button" id="mobile-menu-close" aria-label="Close navigation menu" class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+              ${ICONS.x("size-4")}
+            </button>
           </div>
-          <button type="button" id="mobile-menu-close" aria-label="Close navigation menu" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-            ${ICONS.x("size-4")}
-          </button>
+          <hr class="border-border" />
+          <div class="flex flex-col gap-1">
+            <span class="px-3 pb-1 font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">Navigation</span>
+            <nav aria-label="Mobile navigation" class="flex flex-col gap-1">
+              ${mobileLinks}
+            </nav>
+          </div>
         </div>
-        <hr class="border-border" />
-        <nav aria-label="Mobile navigation" class="flex flex-col gap-1.5">
-          ${mobileLinks}
-          <a href="lab.html#submit" class="drawer-link mt-2 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-lab">
-            Submit a Build
+        <div class="flex flex-col gap-3 border-t border-border pt-3">
+          <a href="lab.html#submit" class="drawer-link inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-lab">
+            <span>Submit a Build</span>
+            ${ICONS.arrowUpRight("size-4 shrink-0")}
           </a>
-          <hr class="my-2 border-border" />
           ${authMobileHtml}
-        </nav>
+        </div>
       </aside>
     `;
 
@@ -835,21 +871,27 @@
     const backdrop = document.getElementById("drawer-backdrop");
     const drawer = document.getElementById("mobile-drawer");
     let isOpen = false;
+    document.body.style.overflow = "";
 
     function setDrawer(open) {
-      if (open === isOpen) return;
+      if (open === isOpen || !backdrop || !drawer || !openBtn) return;
       isOpen = open;
       backdrop.classList.toggle("is-open", open);
       drawer.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", open ? "false" : "true");
       openBtn.setAttribute("aria-expanded", open ? "true" : "false");
       document.body.style.overflow = open ? "hidden" : "";
-      if (open) {
+      if (open && closeBtn) {
         closeBtn.focus();
-      } else {
+      } else if (!open) {
         openBtn.focus();
       }
     }
+
+    activeDrawerController = {
+      isOpen: () => isOpen,
+      close: () => setDrawer(false),
+    };
 
     if (openBtn) openBtn.addEventListener("click", () => setDrawer(true));
     if (closeBtn) closeBtn.addEventListener("click", () => setDrawer(false));
@@ -861,23 +903,44 @@
           backdrop.classList.remove("is-open");
           drawer.classList.remove("is-open");
           drawer.setAttribute("aria-hidden", "true");
-          openBtn.setAttribute("aria-expanded", "false");
+          if (openBtn) openBtn.setAttribute("aria-expanded", "false");
           document.body.style.overflow = "";
         });
       });
     }
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && isOpen) setDrawer(false);
-    });
+
+    if (!headerListenersBound) {
+      headerListenersBound = true;
+      document.addEventListener("keydown", (e) => {
+        if (
+          e.key === "Escape" &&
+          activeDrawerController &&
+          activeDrawerController.isOpen()
+        ) {
+          activeDrawerController.close();
+        }
+      });
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (headerScrollRaf) return;
+          headerScrollRaf = window.requestAnimationFrame(() => {
+            headerScrollRaf = 0;
+            syncScrollHeader();
+          });
+        },
+        { passive: true }
+      );
+      window.addEventListener("resize", syncScrollHeader, { passive: true });
+    }
+
+    syncScrollHeader();
   }
 
   function setActiveNavKey(activeKey) {
     document.querySelectorAll("[data-nav-key]").forEach((link) => {
       const isMatch = link.getAttribute("data-nav-key") === activeKey;
       link.classList.toggle("is-active", isMatch);
-      link.classList.toggle("bg-lab-soft", isMatch);
-      link.classList.toggle("text-lab", isMatch);
-      link.classList.toggle("text-muted-foreground", !isMatch);
       if (isMatch) {
         link.setAttribute("aria-current", "page");
       } else {

@@ -48,8 +48,210 @@
   const elCohorts = document.getElementById("stat-cohorts");
   const elCtaLoc = document.getElementById("cta-location");
 
+  function measureTextLines(containerEl, text) {
+    const wordMatches = Array.from(text.matchAll(/\S+/g));
+    if (wordMatches.length <= 1) return [text];
+
+    const textNode = containerEl.firstChild;
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return [text];
+
+    const range = document.createRange();
+    const lines = [];
+    let lineStart = wordMatches[0].index;
+    let prevWordEnd = lineStart + wordMatches[0][0].length;
+    let currentTop = null;
+
+    for (let i = 0; i < wordMatches.length; i += 1) {
+      const start = wordMatches[i].index;
+      const end = start + wordMatches[i][0].length;
+      range.setStart(textNode, start);
+      range.setEnd(textNode, end);
+      const rects = range.getClientRects();
+      const top = rects.length > 0 ? Math.round(rects[0].top) : currentTop;
+
+      if (currentTop !== null && top !== null && Math.abs(top - currentTop) > 4) {
+        lines.push(text.slice(lineStart, prevWordEnd));
+        lineStart = start;
+        currentTop = top;
+      } else if (currentTop === null) {
+        currentTop = top;
+      }
+
+      prevWordEnd = end;
+    }
+
+    lines.push(text.slice(lineStart));
+    return lines.length > 0 ? lines : [text];
+  }
+
+  function startHeroTyping(el, fullText) {
+    if (!el || !fullText) return;
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reducedMotion) {
+      el.textContent = fullText;
+      return;
+    }
+
+    el.classList.add("typing-host");
+    el.innerHTML = `<span class="sr-only">${escapeHtml(fullText)}</span><span class="typing-ghost" aria-hidden="true">${escapeHtml(fullText)}</span><span class="typing-overlay" aria-hidden="true"></span>`;
+
+    const ghostEl = el.querySelector(".typing-ghost");
+    const overlayEl = el.querySelector(".typing-overlay");
+    if (!ghostEl || !overlayEl) return;
+
+    const caretEl = document.createElement("span");
+    caretEl.className = "typing-caret is-blinking";
+
+    let lines = measureTextLines(ghostEl, fullText);
+    let lineNodes = [];
+    let activeLineIdx = -1;
+    let typedTotal = 0;
+    let totalChars = lines.reduce((sum, line) => sum + line.length, 0);
+    let rafId = 0;
+    let timerId = 0;
+    let finished = false;
+    let lastWidth = el.clientWidth;
+
+    function buildLines(progressCount) {
+      overlayEl.textContent = "";
+      lineNodes = lines.map(() => {
+        const span = document.createElement("span");
+        span.className = "typing-line";
+        const textNode = document.createTextNode("");
+        span.appendChild(textNode);
+        overlayEl.appendChild(span);
+        return { span, textNode };
+      });
+      activeLineIdx = -1;
+      applyProgress(progressCount);
+    }
+
+    function applyProgress(progressCount) {
+      let remaining = progressCount;
+      let nextActiveIdx = lines.length - 1;
+
+      for (let i = 0; i < lines.length; i += 1) {
+        const lineText = lines[i];
+        const { textNode } = lineNodes[i];
+        if (remaining >= lineText.length && i < lines.length - 1) {
+          if (textNode.nodeValue !== lineText) {
+            textNode.nodeValue = lineText;
+          }
+          remaining -= lineText.length;
+        } else {
+          const sliceLen = Math.max(0, Math.min(lineText.length, remaining));
+          const nextValue = lineText.slice(0, sliceLen);
+          if (textNode.nodeValue !== nextValue) {
+            textNode.nodeValue = nextValue;
+          }
+          nextActiveIdx = i;
+          remaining = 0;
+          for (let j = i + 1; j < lines.length; j += 1) {
+            if (lineNodes[j].textNode.nodeValue !== "") {
+              lineNodes[j].textNode.nodeValue = "";
+            }
+          }
+          break;
+        }
+      }
+
+      if (activeLineIdx !== nextActiveIdx && lineNodes[nextActiveIdx]) {
+        activeLineIdx = nextActiveIdx;
+        lineNodes[activeLineIdx].span.appendChild(caretEl);
+      }
+    }
+
+    function relayoutLines() {
+      if (finished) return;
+      const nextLines = measureTextLines(ghostEl, fullText);
+      const changed =
+        nextLines.length !== lines.length ||
+        nextLines.some((line, idx) => line !== lines[idx]);
+      if (!changed) return;
+
+      const prevTotal = totalChars || 1;
+      const ratio = typedTotal / prevTotal;
+      lines = nextLines;
+      totalChars = lines.reduce((sum, line) => sum + line.length, 0);
+      typedTotal = Math.min(totalChars, Math.round(ratio * totalChars));
+      buildLines(typedTotal);
+    }
+
+    buildLines(0);
+
+    const CHAR_INTERVAL_MS = 68;
+    const START_DELAY_MS = 240;
+    const HOLD_CARET_MS = 1600;
+    let lastTick = 0;
+
+    function frame(now) {
+      if (finished) return;
+      if (!lastTick) lastTick = now;
+
+      if (now - lastTick >= CHAR_INTERVAL_MS) {
+        lastTick = now;
+        typedTotal += 1;
+        caretEl.classList.remove("is-blinking");
+        applyProgress(typedTotal);
+
+        if (typedTotal >= totalChars) {
+          finished = true;
+          if (resizeObserver) resizeObserver.disconnect();
+          caretEl.classList.add("is-blinking");
+          timerId = window.setTimeout(() => {
+            caretEl.classList.remove("is-blinking");
+            caretEl.classList.add("is-done");
+            timerId = window.setTimeout(() => {
+              el.classList.remove("typing-host");
+              el.textContent = fullText;
+            }, 460);
+          }, HOLD_CARET_MS);
+          return;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(frame);
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        relayoutLines();
+      });
+    }
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver === "function") {
+      resizeObserver = new ResizeObserver(() => {
+        if (finished) return;
+        const nextWidth = el.clientWidth;
+        if (Math.abs(nextWidth - lastWidth) > 2) {
+          lastWidth = nextWidth;
+          relayoutLines();
+        }
+      });
+      resizeObserver.observe(el);
+    }
+
+    timerId = window.setTimeout(() => {
+      rafId = window.requestAnimationFrame(frame);
+    }, START_DELAY_MS);
+
+    window.addEventListener(
+      "pagehide",
+      () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        if (timerId) window.clearTimeout(timerId);
+        if (resizeObserver) resizeObserver.disconnect();
+      },
+      { once: true }
+    );
+  }
+
   if (elLoc) elLoc.textContent = siteConfig.location;
-  if (elStmt) elStmt.textContent = siteConfig.heroStatement;
+  if (elStmt) startHeroTyping(elStmt, siteConfig.heroStatement);
   if (elSub) elSub.textContent = siteConfig.heroSubhead;
   if (elBuilds) elBuilds.textContent = String(HARDWARE_PROJECTS.length).padStart(2, "0");
   if (elDomains) elDomains.textContent = String(HARDWARE_DOMAINS.length).padStart(2, "0");
