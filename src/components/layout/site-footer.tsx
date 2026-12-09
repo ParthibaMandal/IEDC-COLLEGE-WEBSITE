@@ -23,6 +23,18 @@ export function SiteFooter() {
           <Link href="/#capabilities" className="hover:text-foreground">
             Capabilities
           </Link>
+          <Link href="/lab#book" className="hover:text-foreground">
+            Book Bench
+          </Link>
+          <Link href="/profile" className="hover:text-foreground">
+            Member Profile
+          </Link>
+          <Link href="/login" className="hover:text-foreground">
+            Sign In
+          </Link>
+          <Link href="/signup" className="hover:text-foreground">
+            Create Account
+          </Link>
           <Link href="/lab#submit" className="font-medium text-lab hover:underline">
             Submit Project
           </Link>

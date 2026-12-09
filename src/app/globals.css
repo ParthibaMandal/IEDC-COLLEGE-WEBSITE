@@ -64,6 +64,9 @@
   --lab-soft: #e4eeeb;
   --copper: #9e4314;
   --copper-soft: rgba(158, 67, 20, 0.1);
+
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -73,6 +76,7 @@
 
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
     @apply font-sans antialiased;
   }
 
@@ -143,11 +147,6 @@
 .grid-pulse-cell {
   fill: var(--lab);
   opacity: 0;
-  animation: gridCellPulse 5.6s ease-in-out infinite;
-}
-
-.trace-pulse-line {
-  animation: tracePulse 2.2s linear infinite;
 }
 
 .callout-pin-active::after {
@@ -156,7 +155,19 @@
   inset: 0;
   border-radius: 9999px;
   border: 1px solid var(--copper);
-  animation: pinRipple 1.8s ease-out infinite;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grid-pulse-cell {
+    animation: gridCellPulse 5.6s ease-in-out infinite;
+  }
+  .trace-pulse-line {
+    animation: tracePulse 2.2s linear infinite;
+  }
+  .callout-pin-active::after {
+    animation: pinRipple 1.8s ease-out infinite;
+  }
 }
 
 .is-offscreen .grid-pulse-cell,
@@ -165,13 +176,148 @@
   animation-play-state: paused;
 }
 
+.project-card-container {
+  container: project-card / inline-size;
+}
+
+.project-card-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  height: 100%;
+}
+
+@container project-card (inline-size >= 540px) {
+  .project-card-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 1.5rem;
+  }
+  .project-card-media {
+    height: 100%;
+    min-height: 15rem;
+  }
+  .project-card-title {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+}
+
+.bom-table-container {
+  container: bom-table / inline-size;
+}
+
+@container bom-table (inline-size < 540px) {
+  .bom-responsive-table,
+  .bom-responsive-table tbody,
+  .bom-responsive-table tr,
+  .bom-responsive-table td {
+    display: block;
+    width: 100%;
+  }
+  .bom-responsive-table thead {
+    display: none;
+  }
+  .bom-responsive-table tr {
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 0.875rem;
+  }
+  .bom-responsive-table tr:last-child {
+    border-bottom: 0;
+  }
+  .bom-responsive-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+  }
+  .bom-responsive-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  .scroll-fade-inline {
+    --fade-size: 2rem;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation:
+      reveal-fade-start linear both,
+      hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+
+  @keyframes reveal-fade-start {
+    to {
+      --fade-start: var(--fade-size);
+    }
+  }
+
+  @keyframes hide-fade-end {
+    from {
+      --fade-end: var(--fade-size);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-zoom-media {
+    transition: transform 220ms var(--ease-out-expo);
+  }
+  .group:hover .hover-zoom-media {
+    transform: scale(1.02);
+  }
+  .hover-lift-card {
+    transition:
+      transform 180ms var(--ease-out-expo),
+      border-color 150ms ease,
+      box-shadow 180ms var(--ease-out-expo);
+  }
+  .hover-lift-card:hover {
+    transform: translateY(-1px);
+  }
+  .hover-pin-scale:hover {
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .grid-pulse-cell,
-  .trace-pulse-line,
-  .callout-pin-active::after {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation: none !important;
+  }
+  .hover-zoom-media,
+  .hover-lift-card {
+    transition: none !important;
+    transform: none !important;
   }
 }
