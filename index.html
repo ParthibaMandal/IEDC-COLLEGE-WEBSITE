@@ -28,7 +28,7 @@
     <main id="main-content" class="flex-1">
       <section class="relative overflow-hidden border-b border-border bg-background lg:flex lg:min-h-[calc(100dvh-4.25rem)] lg:items-center">
         <div id="hero-grid-backdrop"></div>
-        <div class="relative z-10 mx-auto grid w-full max-w-328 gap-10 px-5 py-12 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-10 lg:py-16">
+        <div class="relative z-10 mx-auto grid w-full max-w-328 hero-section-shell lg:grid-cols-12 lg:items-center">
           <div class="flex min-w-0 flex-col gap-6 lg:col-span-6">
             <div>
               <span class="inline-flex items-center gap-2 rounded-xs border border-border bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground shadow-2xs">
@@ -45,10 +45,10 @@
               A student-run hardware engineering studio inside the Innovation and Entrepreneurship Development Cell—turning circuit schematics, firmware, and machined parts into working prototypes.
             </p>
 
-            <div class="flex flex-wrap gap-3">
+            <div class="hero-cta-row">
               <a
                 href="#selected"
-                class="group inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4.5 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab"
+                class="hero-cta-btn group inline-flex items-center gap-2 rounded-md bg-primary px-4.5 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab"
               >
                 <span>Explore Selected Work</span>
                 <svg class="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -57,7 +57,7 @@
               </a>
               <a
                 href="#capabilities"
-                class="inline-flex h-10 items-center rounded-md border border-border bg-card px-4.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
+                class="hero-cta-btn inline-flex items-center rounded-md border border-border bg-card px-4.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
               >
                 Lab Capabilities
               </a>
@@ -83,7 +83,7 @@
         </div>
       </section>
 
-      <section id="selected" class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+      <section id="selected" class="mx-auto w-full max-w-328 section-shell">
         <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
@@ -95,13 +95,13 @@
           </p>
         </div>
 
-        <div id="selected-spreads" class="flex flex-col gap-18"></div>
+        <div id="selected-spreads" class="spreads-stack"></div>
       </section>
 
       <section id="works" class="border-t border-border">
-        <div class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+        <div class="mx-auto w-full max-w-328 section-shell">
           <div class="flex flex-col gap-8">
-            <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
                   All Lab Works
@@ -113,10 +113,10 @@
             </div>
 
             <div class="flex flex-col gap-4 border-b border-border pb-6">
-              <div id="domain-tabs" role="tablist" aria-label="Filter works by hardware discipline" class="flex flex-wrap justify-start gap-1.5"></div>
+              <div id="domain-tabs" role="tablist" aria-label="Filter works by hardware discipline" class="scroll-fade-inline tabs-rail-mobile flex flex-nowrap justify-start gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"></div>
 
-              <div class="flex flex-wrap items-center gap-2.5">
-                <div class="relative min-w-64 flex-1">
+              <div class="gallery-filter-bar">
+                <div class="gallery-filter-search relative">
                   <svg class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8" />
                     <path d="m21 21-4.3-4.3" />
@@ -126,9 +126,9 @@
                     type="search"
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="Search builds, MCU (ESP32, STM32, FPGA), part, or student…"
+                    placeholder="Search builds, MCU, part, or student…"
                     aria-label="Search hardware builds (press / to focus)"
-                    class="h-9.5 w-full rounded-md border border-input bg-card pr-9 pl-9 text-sm text-foreground shadow-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    class="h-10 w-full rounded-md border border-input bg-card pr-9 pl-9 text-sm text-foreground shadow-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                   />
                   <kbd id="search-kbd" aria-hidden="true" class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-xs border border-border bg-background px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground sm:inline-block">
                     /
@@ -137,7 +137,7 @@
                     type="button"
                     id="search-clear"
                     aria-label="Clear search query"
-                    class="absolute top-1/2 right-2 hidden size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                    class="absolute top-1/2 right-2 hidden size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path d="M18 6 6 18M6 6l12 12" />
@@ -145,32 +145,34 @@
                   </button>
                 </div>
 
-                <select id="year-filter" aria-label="Filter by academic year" class="h-9.5 min-w-36 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"></select>
+                <select id="year-filter" aria-label="Filter by academic year" class="h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"></select>
 
-                <select id="status-filter" aria-label="Filter by build status" class="h-9.5 min-w-36 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                <select id="status-filter" aria-label="Filter by build status" class="h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
                   <option value="All">All Statuses</option>
                   <option value="Award Winner">Award Winner</option>
                   <option value="Deployed">Deployed</option>
                   <option value="Prototype">Prototype</option>
                 </select>
 
-                <select id="sort-filter" aria-label="Sort builds" class="h-9.5 min-w-44 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <option value="newest">Newest First</option>
-                  <option value="alpha">Alphabetical (A–Z)</option>
-                </select>
+                <div class="gallery-filter-sort-row">
+                  <select id="sort-filter" aria-label="Sort builds" class="h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <option value="newest">Newest First</option>
+                    <option value="alpha">Alphabetical (A–Z)</option>
+                  </select>
 
-                <button
-                  type="button"
-                  id="reset-filters"
-                  aria-label="Reset all filters"
-                  title="Reset all filters"
-                  class="hidden size-9.5 cursor-pointer items-center justify-center rounded-md border border-input bg-card text-foreground shadow-2xs transition-colors hover:bg-muted"
-                >
-                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                    <path d="M3 3v5h5" />
-                  </svg>
-                </button>
+                  <button
+                    type="button"
+                    id="reset-filters"
+                    aria-label="Reset all filters"
+                    title="Reset all filters"
+                    class="hidden size-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-card text-foreground shadow-2xs transition-colors hover:bg-muted"
+                  >
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               <div id="active-filters" class="hidden flex-wrap items-center gap-2"></div>
@@ -190,7 +192,7 @@
       </section>
 
       <section id="capabilities" class="border-t border-border">
-        <div class="mx-auto flex w-full max-w-328 flex-col gap-10 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+        <div class="mx-auto flex w-full max-w-328 flex-col gap-10 section-shell">
           <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
@@ -208,7 +210,7 @@
       </section>
 
       <section id="people" class="border-t border-border">
-        <div class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+        <div class="mx-auto w-full max-w-328 section-shell">
           <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">

@@ -432,10 +432,10 @@
         </button>
       </div>
       <div id="cmd-results" role="listbox" aria-label="Search results" class="max-h-[min(26rem,65dvh)] overflow-y-auto overscroll-contain bg-card p-2"></div>
-      <div class="flex items-center justify-between border-t border-border bg-background px-4 py-2 text-[0.6875rem] text-muted-foreground">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-2 text-[0.6875rem] text-muted-foreground">
         <span class="inline-flex items-center gap-1.5">
           ${ICONS.cpu("size-3 text-lab")}
-          <span>Use ↑↓ to select, Enter to open</span>
+          <span>Tap or use ↑↓ + Enter to open</span>
         </span>
         <span id="cmd-count-footer" class="font-mono tabular-nums"></span>
       </div>
@@ -815,10 +815,10 @@
         </div>
 
         <div class="nav-actions-mobile">
-          <button type="button" id="cmd-trigger-mobile" aria-label="Search builds and parts" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
+          <button type="button" id="cmd-trigger-mobile" aria-label="Search builds and parts" class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
             ${ICONS.search("size-4")}
           </button>
-          <button type="button" id="mobile-menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
+          <button type="button" id="mobile-menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer" class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground shadow-2xs transition-colors hover:bg-muted">
             ${ICONS.menu("size-4")}
           </button>
         </div>

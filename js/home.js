@@ -296,12 +296,12 @@
             class="h-full w-full object-cover animate-enter"
           />
           <div class="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
-            <span class="inline-flex items-center rounded-xs border border-border/80 bg-card/95 px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-foreground shadow-2xs backdrop-blur-xs">
+            <span class="inline-flex min-w-0 items-center truncate rounded-xs border border-border/80 bg-card/95 px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-foreground shadow-2xs backdrop-blur-xs">
               ${escapeHtml(current.primaryPlatform)}
             </span>
             ${
               spec0
-                ? `<span class="inline-flex items-center rounded-xs border border-border/80 bg-card/95 px-2.5 py-1 font-mono text-[0.6875rem] tabular-nums text-lab shadow-2xs backdrop-blur-xs">${escapeHtml(spec0.label)}: ${escapeHtml(spec0.value)}</span>`
+                ? `<span class="hidden items-center rounded-xs border border-border/80 bg-card/95 px-2.5 py-1 font-mono text-[0.6875rem] tabular-nums text-lab shadow-2xs backdrop-blur-xs sm:inline-flex">${escapeHtml(spec0.label)}: ${escapeHtml(spec0.value)}</span>`
                 : ""
             }
           </div>
@@ -315,7 +315,7 @@
             </div>
             <a
               href="project.html?slug=${encodeURIComponent(current.slug)}"
-              class="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:border-lab hover:text-lab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="inline-flex h-9 shrink-0 items-center gap-1 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:border-lab hover:text-lab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Inspect</span>
               ${ICONS.arrowUpRight("size-3.5")}
@@ -474,12 +474,12 @@
             <div class="${isFlipped ? "lg:order-2 lg:col-span-7" : "lg:col-span-7"}">
               <div class="js-spread-frame group overflow-hidden rounded-lg border border-border bg-card shadow-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-4 py-2.5">
-                  <div class="inline-flex items-center gap-2 text-xs font-medium">
+                  <div class="inline-flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium">
                     <span class="font-mono tabular-nums text-muted-foreground">0${index + 1}</span>
                     <span aria-hidden="true" class="text-border">/</span>
                     <span>${escapeHtml(project.domain)}</span>
-                    <span aria-hidden="true" class="text-border">·</span>
-                    <span class="font-mono text-muted-foreground">${escapeHtml(project.primaryPlatform)}</span>
+                    <span aria-hidden="true" class="hidden text-border sm:inline">·</span>
+                    <span class="hidden font-mono text-muted-foreground sm:inline">${escapeHtml(project.primaryPlatform)}</span>
                   </div>
                   ${statusBadgeHtml(project.status, false)}
                 </div>
@@ -524,11 +524,11 @@
                   .join("")}
               </dl>
 
-              <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
                 <p class="text-[0.8125rem] text-muted-foreground">
                   Built by <strong class="font-medium text-foreground">${escapeHtml(project.team.map((m) => m.name).join(", "))}</strong>
                 </p>
-                <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+                <a href="project.html?slug=${encodeURIComponent(project.slug)}" class="spread-cta-btn inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
                   <span>Read Case Study</span>
                   ${ICONS.arrowUpRight("size-3.5")}
                 </a>
@@ -666,7 +666,7 @@
             role="tab"
             aria-selected="${isSelected ? "true" : "false"}"
             data-domain="${escapeHtml(tab)}"
-            class="inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-sm border px-3 text-[0.8125rem] font-medium transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            class="inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-sm border px-3 text-[0.8125rem] font-medium whitespace-nowrap transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               isSelected
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground"
