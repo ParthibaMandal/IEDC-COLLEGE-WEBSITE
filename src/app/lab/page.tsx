@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +15,8 @@ import {
   BenchPipelineCard,
   LabCapabilitiesCards,
 } from "@/components/shared/lab-capabilities";
+import { SubmissionHelpers } from "@/components/lab/submission-helpers";
+import { LabBookingPanel } from "@/components/lab/lab-booking-panel";
 import { SUBMISSION_STEPS, siteConfig } from "@/data/projects";
 
 export const metadata: Metadata = {
@@ -27,12 +30,16 @@ export default function LabPage() {
     <>
       <section className="relative overflow-hidden border-b border-border bg-background">
         <BenchGridBackdrop />
-        <div className="relative z-1 mx-auto flex w-full max-w-328 flex-col gap-5 px-5 py-14 sm:px-8 lg:px-10">
+        <div className="relative z-10 mx-auto flex w-full max-w-328 flex-col gap-5 px-5 py-14 sm:px-8 lg:px-10">
           <div>
             <Badge
               variant="outline"
-              className="rounded-xs bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground shadow-2xs"
+              className="inline-flex items-center gap-2 rounded-xs bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground shadow-2xs"
             >
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-lab"
+              />
               {siteConfig.location}
             </Badge>
           </div>
@@ -66,6 +73,19 @@ export default function LabPage() {
         <LabCapabilitiesCards />
 
         <BenchPipelineCard subtitle="How student prototypes move from KiCad schematics to verified portfolio builds." />
+      </section>
+
+      <section
+        id="book"
+        className="mx-auto w-full max-w-328 px-5 pb-12 sm:px-8 lg:px-10"
+      >
+        <Suspense
+          fallback={
+            <div className="h-64 animate-pulse rounded-2xl border border-border bg-secondary/40" />
+          }
+        >
+          <LabBookingPanel />
+        </Suspense>
       </section>
 
       <section
@@ -119,6 +139,8 @@ export default function LabPage() {
                 </CardContent>
               </Card>
             ))}
+
+            <SubmissionHelpers />
           </div>
         </div>
       </section>

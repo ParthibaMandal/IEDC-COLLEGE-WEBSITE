@@ -1,14 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { StudioHero } from "@/components/home/studio-hero";
 import { SelectedSpreads } from "@/components/home/selected-spreads";
 import { WorksGallery } from "@/components/home/works-gallery";
@@ -17,6 +9,16 @@ import {
   LabCapabilitiesCards,
 } from "@/components/shared/lab-capabilities";
 import { getSelectedProjects, siteConfig } from "@/data/projects";
+
+function getInitials(name: string): string {
+  return name
+    .replace(/^(Dr\.|Prof\.)\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
 export default function HomePage() {
   const selectedProjects = getSelectedProjects();
@@ -92,30 +94,40 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {siteConfig.labPeople.map((person) => (
-              <Card
+          <div className="grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-2xs sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            {siteConfig.labPeople.map((person, idx) => (
+              <div
                 key={person.name}
-                className="flex flex-col justify-between rounded-md border-border border-t-2 border-t-primary bg-card shadow-2xs"
+                className="flex flex-col justify-between gap-5 p-5 sm:border-b sm:border-border sm:odd:border-r lg:border-b-0 lg:odd:border-r-0"
               >
-                <CardHeader className="gap-1">
-                  <span className="font-mono text-xs text-lab">
-                    {person.role}
-                  </span>
-                  <CardTitle className="text-[1.0625rem] font-semibold">
-                    {person.name}
-                  </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground">
-                    {person.department}
-                  </CardDescription>
-                </CardHeader>
-                <CardFooter className="flex-col items-stretch gap-3 pt-0">
-                  <Separator />
-                  <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="inline-flex size-9 items-center justify-center rounded-sm border border-lab/25 bg-lab-soft font-mono text-xs font-semibold text-lab">
+                      {getInitials(person.name)}
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                      0{idx + 1}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-mono text-xs text-lab">
+                      {person.role}
+                    </span>
+                    <h3 className="font-heading text-[1.0625rem] font-semibold text-foreground">
+                      {person.name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {person.department}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="border-t border-border pt-3">
+                  <p className="text-[0.8125rem] leading-relaxed text-pretty text-muted-foreground">
                     {person.focus}
                   </p>
-                </CardFooter>
-              </Card>
+                </div>
+              </div>
             ))}
           </div>
         </div>

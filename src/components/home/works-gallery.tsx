@@ -1,8 +1,10 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
+import { motion } from "motion/react";
+import { useLabAuth } from "@/components/auth/lab-auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -34,6 +36,7 @@ import {
 import { ProjectCard } from "@/components/shared/project-card";
 import {
   HARDWARE_DOMAINS,
+  HARDWARE_PROJECTS,
   filterProjects,
   getDomainCounts,
   getUniqueYears,
@@ -81,9 +84,15 @@ export function WorksGallery() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
+  const { mounted, submittedBuilds } = useLabAuth();
 
-  const years = getUniqueYears();
-  const domainCounts = getDomainCounts();
+  const allProjects = useMemo(
+    () => (mounted ? [...submittedBuilds, ...HARDWARE_PROJECTS] : HARDWARE_PROJECTS),
+    [mounted, submittedBuilds]
+  );
+
+  const years = useMemo(() => getUniqueYears(allProjects), [allProjects]);
+  const domainCounts = useMemo(() => getDomainCounts(allProjects), [allProjects]);
 
   const [filters, setFilters] = useState<ProjectFilterState>(() =>
     parseInitialState(searchParams)
@@ -143,7 +152,10 @@ export function WorksGallery() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const filtered = filterProjects(filters);
+  const filtered = useMemo(
+    () => filterProjects(filters, allProjects),
+    [filters, allProjects]
+  );
   const hasFilters =
     filters.domain !== "All" ||
     filters.year !== "All" ||
@@ -195,16 +207,30 @@ export function WorksGallery() {
         >
           <TabsList
             aria-label="Filter works by hardware discipline"
-            className="h-auto flex-wrap justify-start gap-1.5 bg-transparent p-0"
+            style={{ flexWrap: "balance" } as CSSProperties}
+            className="h-auto group-data-horizontal/tabs:h-auto flex-wrap justify-start gap-1.5 bg-transparent p-0"
           >
             {DOMAIN_TABS.map((tab) => {
               const count = domainCounts[tab] ?? 0;
+              const isSelected = filters.domain === tab;
               return (
                 <TabsTrigger
                   key={tab}
                   value={tab}
-                  className="h-8 flex-none rounded-full border border-transparent bg-transparent px-3.5 text-[0.8125rem] font-medium text-muted-foreground hover:border-border hover:text-foreground data-active:border-primary data-active:bg-primary data-active:text-primary-foreground data-active:shadow-none"
+                  className="relative h-8 flex-none rounded-sm border border-border bg-card px-3 text-[0.8125rem] font-medium text-muted-foreground hover:border-input hover:text-foreground active:scale-[0.97] data-active:border-primary data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none"
                 >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="domain-tab-indicator"
+                      transition={{
+                        type: "spring",
+                        stiffness: 440,
+                        damping: 36,
+                      }}
+                      aria-hidden="true"
+                      className="absolute inset-0 -z-10 rounded-[inherit] bg-primary"
+                    />
+                  )}
                   <span>{tab}</span>
                   <span className="font-mono text-[0.6875rem] tabular-nums opacity-75">
                     {count}
@@ -268,9 +294,13 @@ export function WorksGallery() {
           >
             <SelectTrigger
               aria-label="Filter by academic year"
-              className="h-9.5 min-w-34 bg-card shadow-2xs"
+              className="h-9.5 min-w-36 bg-card shadow-2xs"
             >
-              <SelectValue placeholder="All Years" />
+              <SelectValue>
+                {(value: string) =>
+                  value === "All" ? "All Years" : `${value} Cohort`
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -297,7 +327,9 @@ export function WorksGallery() {
               aria-label="Filter by build status"
               className="h-9.5 min-w-36 bg-card shadow-2xs"
             >
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue>
+                {(value: string) => (value === "All" ? "All Statuses" : value)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -320,9 +352,13 @@ export function WorksGallery() {
           >
             <SelectTrigger
               aria-label="Sort builds"
-              className="h-9.5 min-w-40 bg-card shadow-2xs"
+              className="h-9.5 min-w-44 bg-card shadow-2xs"
             >
-              <SelectValue placeholder="Newest First" />
+              <SelectValue>
+                {(value: string) =>
+                  value === "alpha" ? "Alphabetical (A–Z)" : "Newest First"
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -370,7 +406,7 @@ export function WorksGallery() {
                     updateFilters({ ...filters, query: "" });
                   }
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-foreground hover:bg-muted"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-[color,border-color,background-color,transform] duration-150 active:scale-[0.97] hover:border-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>{chip.label}</span>
                 <X className="size-3" aria-hidden="true" />
@@ -406,14 +442,34 @@ export function WorksGallery() {
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((project, idx) => (
-            <ProjectCard
-              key={project.slug}
-              project={project}
-              priority={idx < 3}
-            />
-          ))}
+        <div
+          className={
+            filtered.length === 2
+              ? "grid gap-x-6 gap-y-8 sm:grid-cols-2"
+              : "grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3"
+          }
+        >
+          {filtered.map((project, idx) => {
+            const shouldSpanTwo =
+              (filtered.length === 1 && true) ||
+              (filtered.length === 4 && (idx === 0 || idx === 3)) ||
+              (filtered.length === 7 && (idx === 0 || idx === 6));
+            const spanClass =
+              filtered.length === 1
+                ? "sm:col-span-2 lg:col-span-3"
+                : shouldSpanTwo
+                  ? "sm:col-span-2 lg:col-span-2"
+                  : undefined;
+
+            return (
+              <ProjectCard
+                key={project.slug}
+                project={project}
+                priority={idx < 3}
+                className={spanClass}
+              />
+            );
+          })}
         </div>
       )}
     </div>

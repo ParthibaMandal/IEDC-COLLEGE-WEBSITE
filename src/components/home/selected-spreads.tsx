@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useOffscreenObserver } from "@/hooks/use-in-view";
@@ -81,7 +82,7 @@ function SpreadRow({ project, index }: SpreadRowProps) {
               fill
               sizes="(max-width: 1024px) 100vw, 58vw"
               priority={index === 0}
-              className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.015]"
+              className="hover-zoom-media object-cover"
             />
 
             {pins.map((pin, pIdx) => {
@@ -102,10 +103,10 @@ function SpreadRow({ project, index }: SpreadRowProps) {
                   aria-label={`Inspect ${pin.label}: ${pin.spec}`}
                   aria-pressed={isSelected}
                   className={cn(
-                    "absolute inline-flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-card font-mono text-xs font-medium tabular-nums text-card shadow-xs transition-all duration-150 before:absolute before:-inset-2 before:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lab focus-visible:ring-offset-2",
+                    "absolute inline-flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-card font-mono text-xs font-medium tabular-nums text-card shadow-xs transition-[transform,background-color,box-shadow] duration-150 ease-[var(--ease-out-expo)] before:absolute before:-inset-2 before:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lab focus-visible:ring-offset-2 active:scale-95",
                     isSelected
-                      ? "callout-pin-active scale-110 bg-copper shadow-[0_0_0_4px_rgba(158,67,20,0.26)]"
-                      : "bg-foreground/88 hover:scale-110 hover:bg-lab"
+                      ? "callout-pin-active scale-110 bg-copper ring-2 ring-copper/40 ring-offset-2 ring-offset-card/90"
+                      : "hover-pin-scale bg-foreground/88 hover:bg-lab"
                   )}
                 >
                   {pIdx + 1}
@@ -117,25 +118,38 @@ function SpreadRow({ project, index }: SpreadRowProps) {
           {activePin && (
             <div
               aria-live="polite"
-              className="flex min-h-18 flex-col justify-between gap-3 border-t border-border bg-background px-4 py-3 sm:flex-row sm:items-center"
+              className="flex min-h-19 flex-col justify-between gap-3 border-t border-border bg-background px-4 py-3 sm:flex-row sm:items-center"
             >
-              <div className="flex flex-col gap-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-foreground">
-                    {activePin.label}
-                  </span>
-                  <span className="font-mono text-xs text-lab">
-                    {activePin.spec}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {activePin.detail}
-                </p>
-              </div>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activePin.id}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -3 }}
+                  transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                  className="flex flex-col gap-0.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[0.6875rem] tabular-nums text-copper">
+                      0{pins.findIndex((p) => p.id === activePin.id) + 1} / 0
+                      {pins.length}
+                    </span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {activePin.label}
+                    </span>
+                    <span className="font-mono text-xs text-lab">
+                      {activePin.spec}
+                    </span>
+                  </div>
+                  <p className="text-xs text-pretty text-muted-foreground">
+                    {activePin.detail}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
               <div
                 role="group"
                 aria-label="Subsystem callouts"
-                className="flex items-center gap-1.5"
+                className="flex shrink-0 items-center gap-1.5"
               >
                 {pins.map((pin, pIdx) => {
                   const isSelected = activePin.id === pin.id;
@@ -151,7 +165,7 @@ function SpreadRow({ project, index }: SpreadRowProps) {
                       aria-label={`Select subsystem ${pIdx + 1}: ${pin.label}`}
                       aria-pressed={isSelected}
                       className={cn(
-                        "inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-xs border px-2.5 py-1 font-mono text-xs tabular-nums transition-colors duration-150",
+                        "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-sm border px-2.5 py-1 font-mono text-xs tabular-nums transition-[transform,color,background-color,border-color] duration-150 ease-[var(--ease-out-expo)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:min-w-8",
                         isSelected
                           ? "border-lab bg-lab text-white"
                           : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground"

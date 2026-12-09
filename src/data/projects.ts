@@ -542,6 +542,35 @@ export const HARDWARE_PROJECTS: HardwareProject[] = [
           "Carbon-nylon articulated hand linked to custom forearm analog EMG front-end PCB.",
       },
     ],
+    calloutPins: [
+      {
+        id: "tendon-fingers",
+        label: "Tendon-Driven Fingers",
+        spec: "PA12 Carbon-Nylon · 4 Grips",
+        detail:
+          "Braided Dyneema tendon routing across compliant finger joints for power and pinch modes.",
+        xPercent: 32,
+        yPercent: 52,
+      },
+      {
+        id: "servo-wrist",
+        label: "Micro-Servo Wrist Bay",
+        spec: "5x MG90S · 85 ms latency",
+        detail:
+          "Compact forearm actuator housing linking five tendon spools into the palm chassis.",
+        xPercent: 64,
+        yPercent: 26,
+      },
+      {
+        id: "emg-pcb",
+        label: "EMG Analog & RP2040 PCB",
+        spec: "INA333 + DRL · 20–450 Hz",
+        detail:
+          "Dual-channel instrumentation amplifier front-end paired with RP2040 TinyML classification.",
+        xPercent: 65,
+        yPercent: 72,
+      },
+    ],
     problemStatement:
       "Commercial myoelectric prosthetics cost thousands of dollars and require clinical calibration, locking out low-income amputees and student rehabilitation workshops.",
     architectureSummary:
@@ -807,26 +836,31 @@ export function getAdjacentProjects(slug: string): {
   return { prev, next };
 }
 
-export function getUniqueYears(): number[] {
-  return Array.from(new Set(HARDWARE_PROJECTS.map((p) => p.year))).sort(
+export function getUniqueYears(
+  projects: HardwareProject[] = HARDWARE_PROJECTS
+): number[] {
+  return Array.from(new Set(projects.map((p) => p.year))).sort(
     (a, b) => b - a
   );
 }
 
-export function getDomainCounts(): Record<string, number> {
-  const counts: Record<string, number> = { All: HARDWARE_PROJECTS.length };
-  for (const p of HARDWARE_PROJECTS) {
+export function getDomainCounts(
+  projects: HardwareProject[] = HARDWARE_PROJECTS
+): Record<string, number> {
+  const counts: Record<string, number> = { All: projects.length };
+  for (const p of projects) {
     counts[p.domain] = (counts[p.domain] || 0) + 1;
   }
   return counts;
 }
 
 export function filterProjects(
-  filters: ProjectFilterState
+  filters: ProjectFilterState,
+  projects: HardwareProject[] = HARDWARE_PROJECTS
 ): HardwareProject[] {
   const query = filters.query.trim().toLowerCase();
 
-  const filtered = HARDWARE_PROJECTS.filter((project) => {
+  const filtered = projects.filter((project) => {
     if (filters.domain !== "All" && project.domain !== filters.domain) {
       return false;
     }
