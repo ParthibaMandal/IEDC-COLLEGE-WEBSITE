@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f7f5" />
+    <title>IEDC Hardware Lab — College Engineering Portfolio</title>
+    <meta
+      name="description"
+      content="An open engineering portfolio of student hardware prototypes, custom PCBs, robotics platforms, and embedded systems built at the Innovation and Entrepreneurship Development Cell."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e5a4c' stroke-width='2'%3E%3Crect x='4' y='4' width='16' height='16' rx='2' fill='%23f7f7f5'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <a
+      href="#main-content"
+      class="fixed -top-14 left-4 z-50 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-[top] duration-150 focus:top-4"
+    >
+      Skip to main content
+    </a>
+
+    <header id="site-header"></header>
+
+    <main id="main-content" class="flex-1">
+      <section class="relative overflow-hidden border-b border-border bg-background lg:flex lg:min-h-[calc(100dvh-4.25rem)] lg:items-center">
+        <div id="hero-grid-backdrop"></div>
+        <div class="relative z-10 mx-auto grid w-full max-w-328 gap-10 px-5 py-12 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-10 lg:py-16">
+          <div class="flex min-w-0 flex-col gap-6 lg:col-span-6">
+            <div>
+              <span class="inline-flex items-center gap-2 rounded-xs border border-border bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground shadow-2xs">
+                <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-lab"></span>
+                <span id="hero-location">Block C, Ground Floor Makerspace</span>
+              </span>
+            </div>
+
+            <h1 id="hero-statement" class="max-w-[16ch] font-heading text-[clamp(2.25rem,4.4vw,3.85rem)] leading-[1.03] font-bold tracking-[-0.035em] text-balance">
+              We design, solder, and field-test student hardware on campus.
+            </h1>
+
+            <p id="hero-subhead" class="max-w-xl text-[1rem] leading-relaxed text-muted-foreground sm:text-[1.0625rem]">
+              A student-run hardware engineering studio inside the Innovation and Entrepreneurship Development Cell—turning circuit schematics, firmware, and machined parts into working prototypes.
+            </p>
+
+            <div class="flex flex-wrap gap-3">
+              <a
+                href="#selected"
+                class="group inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4.5 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab"
+              >
+                <span>Explore Selected Work</span>
+                <svg class="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="m7 7 10 10M17 7v10H7" />
+                </svg>
+              </a>
+              <a
+                href="#capabilities"
+                class="inline-flex h-10 items-center rounded-md border border-border bg-card px-4.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
+              >
+                Lab Capabilities
+              </a>
+            </div>
+
+            <dl class="grid grid-cols-[1fr_1fr_auto] gap-3 border-t border-border pt-6 sm:grid-cols-3 sm:gap-5">
+              <div class="min-w-0 border-l border-border pl-2.5 sm:pl-4">
+                <dt class="text-[0.6875rem] text-muted-foreground sm:text-xs">Shipped Builds</dt>
+                <dd id="stat-builds" class="mt-1 font-mono text-base font-medium whitespace-nowrap tabular-nums sm:text-[1.35rem]">07</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-2.5 sm:pl-4">
+                <dt class="text-[0.6875rem] text-muted-foreground sm:text-xs">Disciplines</dt>
+                <dd id="stat-domains" class="mt-1 font-mono text-base font-medium whitespace-nowrap tabular-nums sm:text-[1.35rem]">06</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-2.5 sm:pl-4">
+                <dt class="text-[0.6875rem] text-muted-foreground sm:text-xs">Active Cohorts</dt>
+                <dd id="stat-cohorts" class="mt-1 font-mono text-base font-medium whitespace-nowrap tabular-nums sm:text-[1.35rem]">2024–2026</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div id="hero-specimen-deck" class="min-w-0 lg:col-span-6"></div>
+        </div>
+      </section>
+
+      <section id="selected" class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+        <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+              Selected Builds
+            </h2>
+          </div>
+          <p class="max-w-lg text-[0.9375rem] text-muted-foreground">
+            Flagship student prototypes inspected on the bench—highlighting mechanical architecture, custom PCBs, and embedded control.
+          </p>
+        </div>
+
+        <div id="selected-spreads" class="flex flex-col gap-18"></div>
+      </section>
+
+      <section id="works" class="border-t border-border">
+        <div class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+          <div class="flex flex-col gap-8">
+            <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div>
+                <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+                  All Lab Works
+                </h2>
+              </div>
+              <p id="results-count" aria-live="polite" class="font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
+                Showing 7 of 7 builds
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-4 border-b border-border pb-6">
+              <div id="domain-tabs" role="tablist" aria-label="Filter works by hardware discipline" class="flex flex-wrap justify-start gap-1.5"></div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="relative min-w-64 flex-1">
+                  <svg class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input
+                    id="project-search"
+                    type="search"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Search builds, MCU (ESP32, STM32, FPGA), part, or student…"
+                    aria-label="Search hardware builds (press / to focus)"
+                    class="h-9.5 w-full rounded-md border border-input bg-card pr-9 pl-9 text-sm text-foreground shadow-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  />
+                  <kbd id="search-kbd" aria-hidden="true" class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-xs border border-border bg-background px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground sm:inline-block">
+                    /
+                  </kbd>
+                  <button
+                    type="button"
+                    id="search-clear"
+                    aria-label="Clear search query"
+                    class="absolute top-1/2 right-2 hidden size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <select id="year-filter" aria-label="Filter by academic year" class="h-9.5 min-w-36 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"></select>
+
+                <select id="status-filter" aria-label="Filter by build status" class="h-9.5 min-w-36 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <option value="All">All Statuses</option>
+                  <option value="Award Winner">Award Winner</option>
+                  <option value="Deployed">Deployed</option>
+                  <option value="Prototype">Prototype</option>
+                </select>
+
+                <select id="sort-filter" aria-label="Sort builds" class="h-9.5 min-w-44 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <option value="newest">Newest First</option>
+                  <option value="alpha">Alphabetical (A–Z)</option>
+                </select>
+
+                <button
+                  type="button"
+                  id="reset-filters"
+                  aria-label="Reset all filters"
+                  title="Reset all filters"
+                  class="hidden size-9.5 cursor-pointer items-center justify-center rounded-md border border-input bg-card text-foreground shadow-2xs transition-colors hover:bg-muted"
+                >
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+              </div>
+
+              <div id="active-filters" class="hidden flex-wrap items-center gap-2"></div>
+            </div>
+
+            <div id="projects-grid"></div>
+
+            <div id="gallery-empty" class="hidden flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-16 text-center">
+              <p class="font-heading text-lg font-semibold text-foreground">No matching hardware builds found</p>
+              <p class="max-w-md text-sm text-muted-foreground">Try clearing the search query or switching to a broader discipline or cohort year.</p>
+              <button type="button" id="empty-reset-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted">
+                Reset Filters
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="capabilities" class="border-t border-border">
+        <div class="mx-auto flex w-full max-w-328 flex-col gap-10 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+          <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+                Lab Capabilities
+              </h2>
+            </div>
+            <p class="max-w-lg text-[0.9375rem] text-muted-foreground">
+              In-house PCB fabrication, bench test instrumentation, and mechanical manufacturing available to student teams.
+            </p>
+          </div>
+
+          <div id="home-capabilities-grid"></div>
+          <div id="home-pipeline-steps"></div>
+        </div>
+      </section>
+
+      <section id="people" class="border-t border-border">
+        <div class="mx-auto w-full max-w-328 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
+          <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+                Mentors &amp; Lab Leads
+              </h2>
+            </div>
+            <p class="max-w-lg text-[0.9375rem] text-muted-foreground">
+              Faculty advisors and student coordinators supporting hardware reviews, safety sign-offs, and component grants.
+            </p>
+          </div>
+
+          <div id="people-roster-grid" class="grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-2xs sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"></div>
+        </div>
+      </section>
+
+      <section id="contact" class="border-t border-border bg-card">
+        <div class="mx-auto flex w-full max-w-328 flex-col justify-between gap-6 px-5 py-14 sm:flex-row sm:items-center sm:px-8 lg:px-10">
+          <div class="flex flex-col gap-1.5">
+            <span id="cta-location" class="font-mono text-xs text-lab">Block C, Ground Floor Makerspace</span>
+            <h2 class="font-heading text-2xl font-bold">Built a PCB, robot, or embedded prototype this semester?</h2>
+            <p class="max-w-2xl text-[0.9375rem] text-muted-foreground">
+              Publish your bill of materials, schematics, and team credits in the lab portfolio so future batches can learn from your build.
+            </p>
+          </div>
+          <a href="lab.html#submit" class="inline-flex h-10 shrink-0 items-center rounded-md bg-primary px-4.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">
+            Lab &amp; Submission Guide
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/home.js"></script>
+  </body>
+</html>

@@ -1,0 +1,417 @@
+(function () {
+  const { escapeHtml, ICONS, renderHeader, renderFooter } = window.IEDC;
+  const auth = window.IEDCAuth;
+
+  renderHeader(null);
+  renderFooter();
+
+  const root = document.getElementById("auth-root");
+  if (!root || !auth) return;
+
+  const mode = document.body.dataset.authMode === "signup" ? "signup" : "signin";
+  const isSignUp = mode === "signup";
+  const DEPARTMENTS = ["ECE", "EEE", "ME", "CSE", "AEI", "Robotics & Automation"];
+  const BATCH_YEARS = [2025, 2026, 2027, 2028, 2029];
+
+  let showPassword = false;
+  let showRecoveryHint = false;
+  let formError = "";
+
+  function validateField(field, val) {
+    const trimmed = String(val || "").trim();
+    if (field === "name" && isSignUp) {
+      if (!trimmed) return "Full name is required.";
+      if (trimmed.length < 2) return "Enter at least 2 characters for your name.";
+      return "";
+    }
+    if (field === "email") {
+      if (!trimmed) return "College email address is required.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        return "Enter a valid email address (for example, name@college.edu).";
+      }
+      return "";
+    }
+    if (field === "password") {
+      if (!val) return "Password is required.";
+      if (String(val).length < 6) {
+        return "Password must be at least 6 characters long.";
+      }
+      return "";
+    }
+    return "";
+  }
+
+  function render() {
+    const user = auth.getUser();
+    const demoAccounts = auth.getDemoAccounts();
+
+    root.innerHTML = `
+      <div class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-6">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-lab">IEDC Hardware Lab · Member Access</p>
+          <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            ${isSignUp ? "Create your lab builder account" : "Sign in to your lab workbench"}
+          </h1>
+        </div>
+
+        <nav aria-label="Account access mode" class="inline-flex items-center rounded-lg border border-border bg-secondary/70 p-1">
+          <a href="login.html" ${!isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${!isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
+            Sign In
+          </a>
+          <a href="signup.html" ${isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
+            Create Account
+          </a>
+        </nav>
+      </div>
+
+      ${
+        user
+          ? `
+        <div role="status" class="mb-8 flex flex-col gap-2 rounded-xl border border-lab/30 bg-lab-soft/45 p-4">
+          <div class="flex items-center gap-2">
+            ${ICONS.checkCircle("size-4 text-lab")}
+            <span class="font-heading text-sm font-semibold text-foreground">Currently signed in as ${escapeHtml(user.name)} (${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear).slice(-2))})</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>Your workbench, saved builds, and bench equipment reservations are active in this browser session.</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="profile.html" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">
+                <span>Open Profile Workbench</span>
+                ${ICONS.arrowRight("size-3.5")}
+              </a>
+              <button type="button" id="auth-signout-btn" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">
+                ${ICONS.logOut("size-3.5")}
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <section class="rounded-2xl border border-border/90 bg-card p-6 shadow-xs sm:p-8 lg:col-span-7">
+          <div class="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-4">
+            <h2 class="font-heading text-lg font-semibold text-foreground">
+              ${isSignUp ? "Student Builder Registration" : "Member Credentials"}
+            </h2>
+            <p class="text-xs text-muted-foreground">Fields marked <span aria-hidden="true">*</span> are required.</p>
+          </div>
+
+          <div id="auth-live-status" class="sr-only" aria-live="polite"></div>
+
+          ${
+            formError
+              ? `
+            <div role="alert" class="mb-6 flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-sm text-destructive">
+              ${ICONS.alertCircle("mt-0.5 size-4 shrink-0")}
+              <div>
+                <p class="font-semibold">Unable to authenticate</p>
+                <p class="text-xs">${escapeHtml(formError)}</p>
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          <form id="auth-form" novalidate class="space-y-5">
+            ${
+              isSignUp
+                ? `
+              <div class="space-y-1.5">
+                <label for="full-name" class="block text-sm font-medium text-foreground">Full Name <span aria-hidden="true" class="text-copper">*</span></label>
+                <input id="full-name" name="fullName" type="text" autocomplete="name" required placeholder="e.g. Meera Krishnan" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <p id="err-name" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+              </div>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <label for="department" class="block text-sm font-medium text-foreground">Department <span aria-hidden="true" class="text-copper">*</span></label>
+                  <select id="department" name="department" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="space-y-1.5">
+                  <label for="batch-year" class="block text-sm font-medium text-foreground">Graduation Batch <span aria-hidden="true" class="text-copper">*</span></label>
+                  <select id="batch-year" name="batchYear" class="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    ${BATCH_YEARS.map((y) => `<option value="${y}" ${y === 2027 ? "selected" : ""}>Batch ${y}</option>`).join("")}
+                  </select>
+                </div>
+              </div>
+            `
+                : ""
+            }
+
+            <div class="space-y-1.5">
+              <label for="email" class="block text-sm font-medium text-foreground">College Email <span aria-hidden="true" class="text-copper">*</span></label>
+              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required placeholder="student@college.edu" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+              <p id="hint-email" class="text-xs text-muted-foreground">
+                ${
+                  isSignUp
+                    ? "Used for bench reservation confirmations and lab peer reviews."
+                    : "Enter your registered campus email or select a demo builder account."
+                }
+              </p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="password" class="block text-sm font-medium text-foreground">Password <span aria-hidden="true" class="text-copper">*</span></label>
+                ${
+                  !isSignUp
+                    ? `<button type="button" id="forgot-pw-btn" aria-expanded="${showRecoveryHint ? "true" : "false"}" class="cursor-pointer rounded-xs px-1 text-xs font-medium text-lab underline-offset-4 hover:underline">Forgot password?</button>`
+                    : ""
+                }
+              </div>
+
+              <div class="relative">
+                <input id="password" name="password" type="${showPassword ? "text" : "password"}" autocomplete="${isSignUp ? "new-password" : "current-password"}" required minlength="6" placeholder="${isSignUp ? "Minimum 6 characters" : "Enter your password"}" class="h-11 w-full rounded-lg border border-input bg-background pr-20 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <button type="button" id="toggle-pw-btn" aria-pressed="${showPassword ? "true" : "false"}" aria-label="${showPassword ? "Hide password" : "Show password"}" class="absolute top-1 right-1 inline-flex h-9 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">
+                  ${showPassword ? ICONS.eyeOff("size-3.5") : ICONS.eye("size-3.5")}
+                  <span>${showPassword ? "Hide" : "Show"}</span>
+                </button>
+              </div>
+              <p id="err-password" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+              <p id="hint-password" class="text-xs text-muted-foreground">
+                ${
+                  isSignUp
+                    ? "At least 6 characters. Password managers and paste are enabled."
+                    : 'Demo accounts accept password "iedc2026" or one-click login.'
+                }
+              </p>
+
+              ${
+                !isSignUp && showRecoveryHint
+                  ? `
+                <div class="mt-2 flex items-start gap-2.5 rounded-lg border border-border bg-secondary/50 p-3 text-xs">
+                  ${ICONS.keyRound("mt-0.5 size-4 shrink-0 text-lab")}
+                  <div>
+                    <p class="font-semibold text-foreground">Lab Account Reset &amp; Demo Recovery</p>
+                    <p class="mt-0.5 text-muted-foreground">
+                      Seeded demo builder accounts use <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">iedc2026</code>.
+                      For badge resets in the makerspace, email <a href="mailto:iedc-hardware@college.edu" class="font-medium text-lab underline">iedc-hardware@college.edu</a>.
+                    </p>
+                  </div>
+                </div>
+              `
+                  : ""
+              }
+            </div>
+
+            ${
+              isSignUp
+                ? `
+              <div class="space-y-1.5">
+                <label for="hardware-focus" class="block text-sm font-medium text-foreground">
+                  Primary Hardware Focus <span class="text-xs font-normal text-muted-foreground">(Optional)</span>
+                </label>
+                <input id="hardware-focus" name="focus" type="text" placeholder="e.g. STM32 motor control, KiCad 4-layer PCBs, FPGA DSP" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              </div>
+            `
+                : ""
+            }
+
+            <div class="pt-2">
+              <button type="submit" class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">
+                ${
+                  isSignUp
+                    ? `<span>Create Account &amp; Open Workbench</span>`
+                    : `<span>Sign In to Lab Workbench</span>${ICONS.arrowRight("size-4")}`
+                }
+              </button>
+            </div>
+          </form>
+
+          <div class="mt-6 border-t border-border/70 pt-5 text-xs text-muted-foreground">
+            ${
+              isSignUp
+                ? `Already registered in the IEDC lab? <a href="login.html" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Sign in here</a>.`
+                : `New student builder joining the lab? <a href="signup.html" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a lab account</a>.`
+            }
+          </div>
+        </section>
+
+        <aside aria-label="Lab workbench features and demo accounts" class="space-y-6 lg:col-span-5">
+          <div class="rounded-2xl border border-border/90 bg-secondary/45 p-6">
+            <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
+              ${ICONS.shieldCheck("size-4")}
+              <span>Instant Demo Lab Passes</span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Explore the full student workbench right away using a seeded campus builder profile. Bookmarks, equipment bookings, and build submissions persist locally in your browser.
+            </p>
+            <div class="mt-4 space-y-2.5">
+              ${demoAccounts
+                .map(
+                  (demo) => `
+                <button type="button" data-demo-email="${escapeHtml(demo.email)}" class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/90 bg-card px-4 py-3 text-left transition-colors hover:border-lab/50 hover:bg-lab-soft/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-heading text-sm font-semibold text-foreground">${escapeHtml(demo.name)}</span>
+                      <span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">${escapeHtml(demo.clearanceLevel)}</span>
+                    </div>
+                    <p class="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                      ${escapeHtml(demo.email)} · ${escapeHtml(demo.department)} ’${escapeHtml(String(demo.batchYear).slice(-2))}
+                    </p>
+                  </div>
+                  <span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-lab transition-transform group-hover:translate-x-0.5">
+                    <span>Enter</span>
+                    ${ICONS.arrowRight("size-3.5")}
+                  </span>
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-border/90 bg-card p-6">
+            <h3 class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">What a Lab Account Unlocks</h3>
+            <ul class="mt-4 space-y-3 text-sm text-foreground">
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-lab-soft text-lab">${ICONS.wrench("size-3.5")}</span>
+                <div>
+                  <p class="font-medium">2-Hour Bench Equipment Reservations</p>
+                  <p class="text-xs text-muted-foreground">Book 4-channel oscilloscopes, SMD hot-air rework stations, or Bambu X1E printers.</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-copper-soft text-copper">${ICONS.cpu("size-3.5")}</span>
+                <div>
+                  <p class="font-medium">Live Prototype Dossier Submissions</p>
+                  <p class="text-xs text-muted-foreground">Publish student builds directly into the Works Archive alongside verified BOM specs.</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary text-foreground">${ICONS.checkCircle("size-3.5")}</span>
+                <div>
+                  <p class="font-medium">Pinned Reference Builds</p>
+                  <p class="text-xs text-muted-foreground">Bookmark schematics, PCB stackups, and BOMs from prior student cohorts in one place.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    `;
+
+    const signOutBtn = document.getElementById("auth-signout-btn");
+    if (signOutBtn) {
+      signOutBtn.addEventListener("click", () => {
+        auth.signOut();
+        renderHeader(null);
+        render();
+      });
+    }
+
+    const forgotBtn = document.getElementById("forgot-pw-btn");
+    if (forgotBtn) {
+      forgotBtn.addEventListener("click", () => {
+        showRecoveryHint = !showRecoveryHint;
+        render();
+      });
+    }
+
+    const togglePwBtn = document.getElementById("toggle-pw-btn");
+    const pwInput = document.getElementById("password");
+    if (togglePwBtn && pwInput) {
+      togglePwBtn.addEventListener("click", () => {
+        showPassword = !showPassword;
+        pwInput.type = showPassword ? "text" : "password";
+        togglePwBtn.setAttribute("aria-pressed", showPassword ? "true" : "false");
+        togglePwBtn.setAttribute(
+          "aria-label",
+          showPassword ? "Hide password" : "Show password"
+        );
+        togglePwBtn.innerHTML = `${
+          showPassword ? ICONS.eyeOff("size-3.5") : ICONS.eye("size-3.5")
+        }<span>${showPassword ? "Hide" : "Show"}</span>`;
+      });
+    }
+
+    root.querySelectorAll("[data-demo-email]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const res = auth.signInDemo(btn.getAttribute("data-demo-email") || "");
+        if (res.ok) {
+          window.location.href = "profile.html";
+        } else {
+          formError = res.error;
+          render();
+        }
+      });
+    });
+
+    const formEl = document.getElementById("auth-form");
+    const emailEl = document.getElementById("email");
+    const nameEl = document.getElementById("full-name");
+    const liveStatus = document.getElementById("auth-live-status");
+
+    function showFieldError(id, inputEl, msg) {
+      const errEl = document.getElementById(id);
+      if (!errEl || !inputEl) return;
+      if (msg) {
+        errEl.innerHTML = `${ICONS.alertCircle("size-3.5 shrink-0")}<span>${escapeHtml(msg)}</span>`;
+        errEl.classList.remove("hidden");
+        errEl.classList.add("flex");
+        inputEl.classList.add("border-destructive");
+      } else {
+        errEl.classList.add("hidden");
+        errEl.classList.remove("flex");
+        inputEl.classList.remove("border-destructive");
+      }
+    }
+
+    if (formEl) {
+      formEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        formError = "";
+        const nameErr = isSignUp ? validateField("name", nameEl && nameEl.value) : "";
+        const emailErr = validateField("email", emailEl && emailEl.value);
+        const pwErr = validateField("password", pwInput && pwInput.value);
+
+        if (isSignUp) showFieldError("err-name", nameEl, nameErr);
+        showFieldError("err-email", emailEl, emailErr);
+        showFieldError("err-password", pwInput, pwErr);
+
+        if (nameErr && nameEl) {
+          if (liveStatus) liveStatus.textContent = nameErr;
+          nameEl.focus();
+          return;
+        }
+        if (emailErr && emailEl) {
+          if (liveStatus) liveStatus.textContent = emailErr;
+          emailEl.focus();
+          return;
+        }
+        if (pwErr && pwInput) {
+          if (liveStatus) liveStatus.textContent = pwErr;
+          pwInput.focus();
+          return;
+        }
+
+        const fd = new FormData(formEl);
+        const result = isSignUp
+          ? auth.signUp({
+              name: fd.get("fullName"),
+              email: fd.get("email"),
+              password: fd.get("password"),
+              department: fd.get("department"),
+              batchYear: Number(fd.get("batchYear")),
+              focus: fd.get("focus"),
+            })
+          : auth.signIn(fd.get("email"), fd.get("password"));
+
+        if (!result.ok) {
+          formError = result.error;
+          render();
+          return;
+        }
+        window.location.href = "profile.html";
+      });
+    }
+  }
+
+  render();
+})();
